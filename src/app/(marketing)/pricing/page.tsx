@@ -5,7 +5,8 @@ export const metadata: Metadata = {
   title: "Pricing",
   description: "Simple monthly plans in INR with a 14-day free trial. AI chatbot, lead capture and WhatsApp/email automation.",
 };
-export const dynamic = "force-dynamic";
+// Static, regenerated every 5 minutes (plans come from the DB; falls back to defaults).
+export const revalidate = 300;
 
 export default function PricingPage() {
   return (

@@ -21,7 +21,8 @@ import { buttonClass } from "@/components/ui/button";
 import { PricingTable } from "@/components/marketing/pricing";
 import { APP_NAME } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
+// Static, regenerated every 5 minutes (plans come from the DB; falls back to defaults).
+export const revalidate = 300;
 
 const features = [
   { icon: Bot, title: "AI chatbot trained on your business", body: "Upload price lists, FAQs, brochures and policies. The assistant answers customers 24×7 using only your documents — and shows its sources." },
