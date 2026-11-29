@@ -32,19 +32,19 @@ const REDACT_PATHS = [
 function createLogger() {
   return pino({
     level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === "test" ? "silent" : "info"),
-    base: {
-      service: process.env.SERVICE_NAME ?? "web",
-      env: process.env.APP_ENV ?? process.env.NODE_ENV ?? "development",
-    },
+    base: { env: process.env.APP_ENV ?? process.env.NODE_ENV ?? "development" },
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: { paths: REDACT_PATHS, censor: "[REDACTED]" },
     formatters: {
       level: (label) => ({ level: label }),
     },
     mixin() {
+      // Read lazily: the worker sets SERVICE_NAME after modules are imported.
+      const service = process.env.SERVICE_NAME ?? "web";
       const ctx = getContext();
-      if (!ctx) return {};
+      if (!ctx) return { service };
       return {
+        service,
         requestId: ctx.requestId,
         correlationId: ctx.correlationId,
         tenantId: ctx.tenantId,

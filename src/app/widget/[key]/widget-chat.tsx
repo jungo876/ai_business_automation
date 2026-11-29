@@ -154,7 +154,7 @@ export function WidgetChat({
             <input type="checkbox" name="consent" className="mt-0.5" /> I agree to be contacted about offers and updates.
           </label>
           <button type="submit" disabled={leadBusy} className="w-full rounded-lg py-2 text-sm font-medium text-white disabled:opacity-60" style={{ background: color }}>
-            {leadBusy ? "Sending…" : "Send"}
+            {leadBusy ? "Sending…" : "Send my details"}
           </button>
         </form>
       )}
