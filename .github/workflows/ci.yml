@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key-0000000000
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+        run: npm run build
+
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Fails the build on high/critical advisories in production dependencies.
+      - run: npm audit --omit=dev --audit-level=high
+
+  integration:
+    name: Integration, API and E2E tests (local Supabase + Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: quality
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      APP_ENV: test
+      APP_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      REDIS_URL: redis://127.0.0.1:6379
+      TRUST_PROXY_HEADERS: "true"
+      EMBEDDING_PROVIDER: local_hash
+      EMBEDDING_DIMENSIONS: "512"
+      LLM_PROVIDER: none
+      EMAIL_PROVIDER: smtp
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: "54325"
+      WHATSAPP_PROVIDER: mock
+      STORAGE_DRIVER: supabase
+      CRON_SECRET: ci-cron-secret-0123456789abcdef
+      METRICS_TOKEN: ci-metrics-token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start local Supabase (applies migrations)
+        run: npx supabase start -x realtime,imgproxy,edge-runtime,logflare,vector,supavisor,studio
+      - name: Export Supabase keys
+        run: |
+          npx supabase status -o env > supabase.env
+          echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' supabase.env | cut -d= -f2- | tr -d '\"')" >> $GITHUB_ENV
+          echo "SUPABASE_SERVICE_ROLE_KEY=$(grep '^SERVICE_ROLE_KEY=' supabase.env | cut -d= -f2- | tr -d '\"')" >> $GITHUB_ENV
+      - run: npm run test:integration
+      - run: npm run build
+      - name: Start app and worker
+        run: |
+          (npm start > web.log 2>&1 &)
+          (node --conditions=react-server --import tsx src/worker/index.ts > worker.log 2>&1 &)
+          npx wait-on -t 60000 http://localhost:3000/api/v1/health/ready
+      - run: npm run test:api
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Upload logs and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-artifacts
+          path: |
+            web.log
+            worker.log
+            playwright-report
+          retention-days: 7
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: quality
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          push: false
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=https://example.supabase.co
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key-0000000000
+            NEXT_PUBLIC_APP_URL=https://app.example.com
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build worker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          push: false
+          cache-from: type=gha

@@ -1,0 +1,115 @@
+# Sahayak AI — AI Business Automation Platform
+
+A multi-tenant SaaS for small and medium businesses in India: an **AI chatbot trained on the
+business's own documents (RAG)**, **lead capture and CRM**, **follow-up automation by email and
+WhatsApp**, analytics, and a **platform admin panel** for the operator who sells it.
+
+The product name is white-label (`NEXT_PUBLIC_APP_NAME`).
+
+| | |
+|---|---|
+| **Stack** | Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres 17 + pgvector, Auth, Storage) · Redis · postgres.js · Zod |
+| **AI** | Anthropic Claude (official SDK) or any OpenAI-compatible API (OpenAI, Groq, OpenRouter, Gemini, **local Ollama — free**) |
+| **Jobs** | Postgres queue (`FOR UPDATE SKIP LOCKED`) + separate worker process |
+| **Tests** | 83 unit · 56 integration (real DB/Redis/SMTP/storage) · 24 HTTP API · 9 Playwright E2E |
+
+> **Status:** the codebase is production-oriented and fully tested locally. It has **not** been
+> deployed to a public environment or load-tested at production scale.
+> [OVERNIGHT_REPORT.md](OVERNIGHT_REPORT.md) and
+> [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) give an honest assessment.
+
+## Features
+
+- **Public website:** landing page, pricing in ₹ (from the database), contact form, privacy and terms
+  templates, SEO metadata, sitemap and robots.txt.
+- **Authentication:** Supabase Auth with email and password, signed in server-side so it can be
+  rate-limited. Includes password reset, email confirmation support and brute-force lockout.
+- **Multi-tenancy:** businesses (tenants) with owner, admin and member roles. Invitations are
+  emailed, and you can switch between businesses. Every table has database-level Row Level
+  Security.
+- **CRM:**
+  - Leads with cursor pagination, search, filters, assignment, tags and deal values.
+  - Activity timeline, Kanban pipeline with drag-and-drop, and customers with GST details.
+  - Analytics: trends, sources, pipeline value and conversion.
+- **AI assistant (RAG):**
+  - Upload PDF, DOCX, TXT, MD or CSV. Files are validated, scanned and processed in the
+    background.
+  - Hybrid retrieval (pgvector plus full-text, fused with reciprocal rank fusion).
+  - Cited answers, prompt-injection defences and configurable instructions.
+  - Provider fallback, plus an extractive fallback when every provider is down.
+  - Quotas and usage/cost tracking.
+- **Website widget:** one-line embed (`embed.js`) that runs in a sandboxed iframe. Includes lead
+  capture, a website allow-list (signed embed tokens) and a bring-your-own HTML form endpoint.
+- **Automation:**
+  - Workflows triggered by new leads or status changes.
+  - Steps: wait, email, WhatsApp template, change status and add note.
+  - Exactly-once step execution, retries with backoff, a delivery log, and sequences that stop
+    automatically when a lead is won or lost.
+- **Platform admin:**
+  - An operations dashboard covering jobs, AI usage and cost, failures (with retry) and
+    instance metrics.
+  - Manage businesses, plan, status and subscription plans.
+  - View sales enquiries and the audit log.
+- **Operations:**
+  - Health, readiness and Prometheus metrics endpoints.
+  - Structured JSON logs with request and correlation IDs, and an alert webhook.
+  - Distributed rate limiting, idempotency keys and graceful shutdown.
+  - Docker, Docker Compose, and GitHub Actions CI.
+
+## Quick start (local, free)
+
+Prerequisites:
+
+- Node 22+
+- Docker Desktop
+- *Optional:* [Ollama](https://ollama.com) for free local AI:
+  `ollama pull gemma3:1b && ollama pull nomic-embed-text`
+
+```bash
+npm install
+npm run db:start                # local Supabase (Postgres+pgvector, Auth, Storage, Mailpit); applies migrations
+docker run -d --name aiba-redis -p 6379:6379 redis:7-alpine
+cp .env.example .env.local      # then paste the anon + service keys printed by db:start
+npm run seed:demo               # demo business, users and leads (fictional data)
+npm run dev                     # http://localhost:3000
+npm run worker                  # in a second terminal: processes documents, workflows, emails
+```
+
+Demo logins (password `DemoPassw0rd!`):
+
+| User | Role |
+|---|---|
+| `owner@demo.local` | Business owner |
+| `staff@demo.local` | Team member |
+| `admin@demo.local` | Platform admin (`/admin`) |
+
+Emails sent locally appear in Mailpit at http://127.0.0.1:54324.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` / `build` / `start` | Next.js app |
+| `npm run worker` | Background worker (dev, reads `.env.local`) |
+| `npm run typecheck` · `lint` · `test` | Static checks and unit tests |
+| `npm run test:integration` | Integration tests (needs local Supabase + Redis) |
+| `npm run test:api` · `test:e2e` | HTTP and browser tests (need a running app + worker) |
+| `npm run db:reset` · `db:migrate` | Reset the local DB, or apply migrations to `DATABASE_URL` |
+| `npm run seed:demo` · `admin:grant -- you@x.com` | Demo data and platform-admin grant |
+| `npm run load:test` | autocannon load test |
+
+## Documentation
+
+| Topic | File |
+|---|---|
+| Architecture, diagrams, module map | [ARCHITECTURE.md](ARCHITECTURE.md), [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) |
+| Decisions (ADRs) and assumptions | [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md), [ASSUMPTIONS.md](ASSUMPTIONS.md) |
+| Database, RLS, indexes | [DATABASE_DESIGN.md](DATABASE_DESIGN.md) |
+| Security and threat model | [SECURITY.md](SECURITY.md) |
+| Configuration (every env var) | [ENVIRONMENT.md](ENVIRONMENT.md), [.env.example](.env.example) |
+| Deployment, backups, DR | [DEPLOYMENT.md](DEPLOYMENT.md), [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md) |
+| Performance and scaling | [PERFORMANCE.md](PERFORMANCE.md), [SCALING_STRATEGY.md](SCALING_STRATEGY.md) |
+| Operations runbook | [OPERATIONS.md](OPERATIONS.md) |
+| Testing | [TESTING.md](TESTING.md) |
+| Selling and onboarding clients | [CLIENT_ONBOARDING.md](CLIENT_ONBOARDING.md), [SALES_PLAYBOOK.md](SALES_PLAYBOOK.md) |
+| Status | [TASKS.md](TASKS.md), [PROGRESS.md](PROGRESS.md), [ROADMAP.md](ROADMAP.md), [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md), [OVERNIGHT_REPORT.md](OVERNIGHT_REPORT.md) |
