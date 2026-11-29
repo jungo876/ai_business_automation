@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { withServiceTx } from "../db/client";
+import { withServiceTx, jsonb } from "../db/client";
 import { badRequest, conflict } from "../http/errors";
 
 /**
@@ -65,7 +65,7 @@ export async function withIdempotency(
     const result = await execute();
     await withServiceTx((tx) => tx`
       update app.idempotency_keys
-         set response_status = ${result.status}, response_body = ${JSON.stringify(result.body)}::jsonb
+         set response_status = ${result.status}, response_body = ${jsonb(result.body)}
        where scope = ${scope} and key = ${key}`);
     return { ...result, replayed: false };
   } catch (err) {

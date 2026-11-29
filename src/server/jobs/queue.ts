@@ -1,5 +1,6 @@
 import type { Db } from "../db/client";
 import { backoffDelay } from "../resilience";
+import { jsonb } from "@/server/db/client";
 
 /**
  * Postgres-backed job queue (ADR-004).
@@ -46,7 +47,7 @@ export async function enqueueJob(db: Db, opts: EnqueueOptions): Promise<string |
     select app.enqueue_job(
       ${opts.tenantId}::uuid,
       ${opts.type},
-      ${JSON.stringify(opts.payload ?? {})}::jsonb,
+      ${jsonb(opts.payload ?? {})},
       ${(opts.runAt ?? new Date()).toISOString()}::timestamptz,
       ${opts.idempotencyKey ?? null},
       ${opts.maxAttempts ?? 5},

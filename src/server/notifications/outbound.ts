@@ -1,5 +1,5 @@
 import { env } from "../config/env";
-import { withServiceTx, type Db } from "../db/client";
+import { withServiceTx, type Db, jsonb } from "../db/client";
 import { PermanentJobError, enqueueJob, type Job } from "../jobs/queue";
 import { UpstreamError } from "../resilience";
 import { emailProvider } from "./email";
@@ -54,7 +54,7 @@ export async function queueWhatsApp(
     insert into app.outbound_messages (tenant_id, channel, to_address, body, template_name, template_params,
                                        lead_id, workflow_run_id)
     values (${m.tenantId}, 'whatsapp', ${m.to}, ${`[template ${m.templateName}/${m.languageCode}]`}, ${m.templateName},
-            ${JSON.stringify({ languageCode: m.languageCode, params: m.params })}::jsonb,
+            ${jsonb({ languageCode: m.languageCode, params: m.params })},
             ${m.leadId ?? null}, ${m.workflowRunId ?? null})
     returning id`;
   await enqueueJob(tx, {
@@ -117,7 +117,7 @@ export async function deliverOutbound(job: Job): Promise<void> {
               : `${msg.channel === "email" ? "Email" : "WhatsApp message"} failed: ${fields.error ?? "unknown error"}`;
         await tx`insert into app.activities (tenant_id, lead_id, type, body, metadata)
                  values (${msg.tenant_id}, ${msg.lead_id}, ${type}, ${note.slice(0, 5000)},
-                         ${JSON.stringify({ outboundId: msg.id, status })}::jsonb)`;
+                         ${jsonb({ outboundId: msg.id, status })})`;
       }
       if (status === "sent") {
         await tx`

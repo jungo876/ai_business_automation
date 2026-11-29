@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { withServiceTx, withUserTx, type Db } from "../db/client";
+import { withServiceTx, withUserTx, type Db, jsonb } from "../db/client";
 import { notFound, quotaExceeded } from "../http/errors";
 import { PermanentJobError, enqueueJob, type Job } from "../jobs/queue";
 import { logger } from "../observability/logger";
@@ -109,7 +109,7 @@ export async function createWorkflow(actor: Actor, input: WorkflowInput): Promis
     const [row] = await tx<WfRow[]>`
       insert into app.workflows (tenant_id, name, description, trigger, conditions, steps, is_active, created_by)
       values (${actor.tenantId}, ${input.name}, ${input.description}, ${input.trigger},
-              ${JSON.stringify(input.conditions)}::jsonb, ${JSON.stringify(input.steps)}::jsonb, ${input.isActive},
+              ${jsonb(input.conditions)}, ${jsonb(input.steps)}, ${input.isActive},
               ${actor.user.userId})
       returning id, name, description, trigger, conditions, steps, is_active, created_at, updated_at`;
     await audit(tx, { tenantId: actor.tenantId, actorUserId: actor.user.userId, actorType: "user", action: "workflow.create", entityType: "workflow", entityId: row.id, ipHash: actor.ipHash });
@@ -123,7 +123,7 @@ export async function updateWorkflow(actor: Actor, id: string, input: WorkflowIn
     await assertWorkflowQuota(tx, actor, input);
     const rows = await tx<WfRow[]>`
       update app.workflows set name = ${input.name}, description = ${input.description}, trigger = ${input.trigger},
-        conditions = ${JSON.stringify(input.conditions)}::jsonb, steps = ${JSON.stringify(input.steps)}::jsonb,
+        conditions = ${jsonb(input.conditions)}, steps = ${jsonb(input.steps)},
         is_active = ${input.isActive}
       where tenant_id = ${actor.tenantId} and id = ${id} and deleted_at is null
       returning id, name, description, trigger, conditions, steps, is_active, created_at, updated_at`;
@@ -217,7 +217,7 @@ export async function handleTrigger(job: Job): Promise<void> {
       }
       const inserted = await tx<{ id: string }[]>`
         insert into app.workflow_runs (tenant_id, workflow_id, lead_id, status, current_step, steps, trigger_event_id)
-        values (${tenantId}, ${wf.id}, ${lead.id}, 'running', 0, ${JSON.stringify(steps.data)}::jsonb, ${p.eventId!})
+        values (${tenantId}, ${wf.id}, ${lead.id}, 'running', 0, ${jsonb(steps.data)}, ${p.eventId!})
         on conflict (workflow_id, trigger_event_id) do nothing
         returning id`;
       if (inserted[0]) {
@@ -311,7 +311,7 @@ export async function handleStep(job: Job): Promise<void> {
     const note = async (body: string) => {
       await tx`insert into app.activities (tenant_id, lead_id, type, body, metadata)
                values (${tenantId}, ${lead.id}, 'workflow', ${body.slice(0, 5000)},
-                       ${JSON.stringify({ runId: run.id, step: p.stepIndex })}::jsonb)`;
+                       ${jsonb({ runId: run.id, step: p.stepIndex })})`;
     };
 
     switch (step.type) {
@@ -378,7 +378,7 @@ export async function handleStep(job: Job): Promise<void> {
           await tx`update app.leads set status = ${step.status} where tenant_id = ${tenantId} and id = ${lead.id}`;
           await tx`insert into app.activities (tenant_id, lead_id, type, body, metadata)
                    values (${tenantId}, ${lead.id}, 'status_change', ${`Status changed from ${lead.status} to ${step.status} by automation`},
-                           ${JSON.stringify({ from: lead.status, to: step.status, runId: run.id })}::jsonb)`;
+                           ${jsonb({ from: lead.status, to: step.status, runId: run.id })})`;
         }
         await advance();
         return;

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { withServiceTx, withUserTx, type DbUser } from "../db/client";
+import { withServiceTx, withUserTx, type DbUser, jsonb } from "../db/client";
 import { notFound } from "../http/errors";
 import { queueStats, retryDeadJob } from "../jobs/queue";
 import { aiStatus } from "../ai/registry";
@@ -64,14 +64,14 @@ export async function upsertPlan(admin: DbUser, input: z.infer<typeof planSchema
     const existing = await tx`select id from app.plans where id = ${input.id}`;
     if (existing.length) {
       await tx`update app.plans set name = ${input.name}, description = ${input.description},
-        price_inr_monthly = ${input.priceInrMonthly}, limits = ${JSON.stringify(input.limits)}::jsonb,
+        price_inr_monthly = ${input.priceInrMonthly}, limits = ${jsonb(input.limits)},
         features = ${input.features}::text[], is_active = ${input.isActive}, is_public = ${input.isPublic},
         sort_order = ${input.sortOrder}
         where id = ${input.id}`;
     } else {
       await tx`insert into app.plans (id, name, description, price_inr_monthly, limits, features, is_active, is_public, sort_order)
         values (${input.id}, ${input.name}, ${input.description}, ${input.priceInrMonthly},
-                ${JSON.stringify(input.limits)}::jsonb, ${input.features}::text[], ${input.isActive}, ${input.isPublic},
+                ${jsonb(input.limits)}, ${input.features}::text[], ${input.isActive}, ${input.isPublic},
                 ${input.sortOrder})`;
     }
     await audit(tx, {

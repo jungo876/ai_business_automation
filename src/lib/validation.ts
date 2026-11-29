@@ -16,9 +16,12 @@ const requiredText = (min: number, max: number, label = "This field") =>
     .transform(clean)
     .pipe(z.string().min(min, `${label} is required`).max(max, `${label} is too long`));
 
+// NOTE: `.nullish()` (not a union with z.undefined()) is required for Zod 4 to treat
+// the object key as optional.
 const optionalText = (max: number) =>
   z
-    .union([z.string(), z.null(), z.undefined()])
+    .string()
+    .nullish()
     .transform((v) => (typeof v === "string" ? clean(v) : ""))
     .pipe(z.string().max(max))
     .transform((v) => (v === "" ? null : v));
@@ -29,7 +32,8 @@ export const emailSchema = z
   .pipe(z.email("Enter a valid email address").max(254));
 
 const optionalEmail = z
-  .union([z.string(), z.null(), z.undefined()])
+  .string()
+  .nullish()
   .transform((v) => (typeof v === "string" ? clean(v).toLowerCase() : ""))
   .pipe(z.union([z.literal(""), z.email("Enter a valid email address").max(254)]))
   .transform((v) => (v === "" ? null : v));
@@ -49,7 +53,8 @@ export function normalizePhone(input: string): string | null {
 }
 
 const optionalPhone = z
-  .union([z.string(), z.null(), z.undefined()])
+  .string()
+  .nullish()
   .transform((v, ctx) => {
     if (typeof v !== "string" || clean(v) === "") return null;
     const n = normalizePhone(clean(v));
@@ -177,7 +182,8 @@ export const customerSchema = z.object({
   company: optionalText(160),
   address: optionalText(500),
   gstin: z
-    .union([z.string(), z.null(), z.undefined()])
+    .string()
+    .nullish()
     .transform((v) => (typeof v === "string" ? clean(v).toUpperCase() : ""))
     .pipe(z.union([z.literal(""), z.string().regex(/^[0-9A-Z]{15}$/, "GSTIN must be 15 characters")]))
     .transform((v) => (v === "" ? null : v)),
@@ -235,7 +241,7 @@ export const aiSettingsSchema = z
 const originSchema = z
   .string()
   .transform(clean)
-  .pipe(z.url().max(200))
+  .pipe(z.url({ protocol: /^https?$/, error: "Use a full http(s) URL, e.g. https://www.example.in" }).max(200))
   .transform((u) => new URL(u).origin);
 
 export const tenantSettingsSchema = z

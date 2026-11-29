@@ -86,3 +86,11 @@ export function toVectorLiteral(values: number[], width = 1536): string {
   }
   return `[${out.join(",")}]`;
 }
+
+/**
+ * Pass a value as a jsonb parameter. postgres.js serialises jsonb parameters itself,
+ * so NEVER pass JSON.stringify(x) with a ::jsonb cast (that stores a JSON *string*).
+ */
+export function jsonb(value: unknown) {
+  return sql().json(value as Parameters<Sql["json"]>[0]);
+}

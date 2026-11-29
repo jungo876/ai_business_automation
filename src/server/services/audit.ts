@@ -1,5 +1,6 @@
 import type { Db } from "../db/client";
 import { getContext } from "../observability/context";
+import { jsonb } from "@/server/db/client";
 
 export interface AuditEntry {
   tenantId: string | null;
@@ -23,5 +24,5 @@ export async function audit(db: Db, e: AuditEntry): Promise<void> {
       (tenant_id, actor_user_id, actor_type, action, entity_type, entity_id, ip_hash, request_id, metadata)
     values (${e.tenantId}, ${e.actorUserId}, ${e.actorType}, ${e.action}, ${e.entityType ?? null},
             ${e.entityId ?? null}, ${e.ipHash ?? null}, ${ctx?.requestId ?? null},
-            ${JSON.stringify(e.metadata ?? {})}::jsonb)`;
+            ${jsonb(e.metadata ?? {})})`;
 }

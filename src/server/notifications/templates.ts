@@ -9,13 +9,14 @@ export interface TemplateVars {
   link?: string;
 }
 
-const PLACEHOLDER = /\{\{\s*([a-z]+)\.([a-z]+)\s*\}\}|\{\{\s*(link)\s*\}\}/g;
+const PLACEHOLDER = /\{\{\s*([A-Za-z_]+)\.([A-Za-z_]+)\s*\}\}|\{\{\s*(link)\s*\}\}/g;
 
 export function render(template: string, vars: TemplateVars): string {
   return template.replace(PLACEHOLDER, (_m, scope: string | undefined, key: string | undefined, link: string | undefined) => {
     if (link) return vars.link ?? "";
     const obj = scope === "lead" ? vars.lead : scope === "business" ? vars.business : undefined;
-    const v = obj ? (obj as Record<string, unknown>)[key ?? ""] : undefined;
+    // Own properties only: blocks __proto__/constructor lookups.
+    const v = obj && key && Object.hasOwn(obj, key) ? (obj as Record<string, unknown>)[key] : undefined;
     return typeof v === "string" ? v : "";
   });
 }

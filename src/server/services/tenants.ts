@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { z } from "zod";
-import { withServiceTx, withUserTx, type DbUser } from "../db/client";
+import { withServiceTx, withUserTx, type DbUser, jsonb } from "../db/client";
 import { badRequest, conflict, forbidden, notFound, quotaExceeded } from "../http/errors";
 import { enqueueJob } from "../jobs/queue";
 import { audit } from "./audit";
@@ -40,7 +40,7 @@ export async function createTenantForUser(
     const slug = attempt === 0 ? base.padEnd(3, "x") : `${base.slice(0, 34)}-${randomBytes(3).toString("hex")}`;
     try {
       const [row] = await withUserTx(user, (tx) => tx<{ id: string }[]>`
-        select app.create_tenant(${input.businessName}, ${slug}, ${JSON.stringify(settings)}::jsonb) as id`);
+        select app.create_tenant(${input.businessName}, ${slug}, ${jsonb(settings)}) as id`);
       return row.id;
     } catch (err) {
       if ((err as { code?: string }).code === "23505") continue;
@@ -81,11 +81,11 @@ export async function updateTenantSettings(
   assertCanManage(actor);
   await withUserTx(actor.user, async (tx) => {
     const { name, ...rest } = patch;
-    const json = JSON.stringify(Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
+    const patchObj = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
     const rows = await tx`
       update app.tenants set
         name = coalesce(${name ?? null}, name),
-        settings = settings || ${json}::jsonb
+        settings = settings || ${jsonb(patchObj)}
       where id = ${actor.tenantId} returning id`;
     if (!rows.length) throw forbidden();
     await audit(tx, {

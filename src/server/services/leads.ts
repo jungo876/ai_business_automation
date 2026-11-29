@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { withServiceTx, withUserTx, type Db } from "../db/client";
+import { withServiceTx, withUserTx, type Db, jsonb } from "../db/client";
 import { badRequest, notFound } from "../http/errors";
 import { enqueueJob } from "../jobs/queue";
 import { audit } from "./audit";
@@ -166,7 +166,7 @@ async function addActivity(
   await tx`
     insert into app.activities (tenant_id, lead_id, customer_id, actor_user_id, type, body, metadata)
     values (${a.tenantId}, ${a.leadId ?? null}, ${a.customerId ?? null}, ${a.actorUserId}, ${a.type},
-            ${a.body ?? ""}, ${JSON.stringify(a.metadata ?? {})}::jsonb)`;
+            ${a.body ?? ""}, ${jsonb(a.metadata ?? {})})`;
 }
 
 /** Enqueue automation for a lead event, in the caller's transaction (outbox). */
@@ -216,7 +216,7 @@ async function insertLead(tx: Db, input: InsertLeadInput): Promise<LeadRow> {
                            tags, assigned_to, consent_marketing, utm)
     values (${input.tenantId}, ${input.name}, ${input.email}, ${input.phone}, ${input.company}, ${input.message},
             ${input.source}, ${input.status}, ${input.dealValue ?? null}, ${input.tags}::text[],
-            ${input.assignedTo ?? null}, ${input.consentMarketing}, ${JSON.stringify(input.utm ?? {})}::jsonb)
+            ${input.assignedTo ?? null}, ${input.consentMarketing}, ${jsonb(input.utm ?? {})})
     returning id`;
   return loadLead(tx, input.tenantId, row.id);
 }

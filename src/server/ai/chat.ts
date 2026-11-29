@@ -1,5 +1,5 @@
 import { env } from "../config/env";
-import { withServiceTx, withUserTx, type Db, type DbUser } from "../db/client";
+import { withServiceTx, withUserTx, type Db, type DbUser, jsonb } from "../db/client";
 import { badRequest, notFound, serviceUnavailable, validationError } from "../http/errors";
 import { logger, errorInfo } from "../observability/logger";
 import { checkRateLimit } from "../ratelimit/limiter";
@@ -208,7 +208,7 @@ export async function chat(params: ChatParams): Promise<ChatReply> {
     const [m] = await tx<{ id: string }[]>`
       insert into app.messages (tenant_id, conversation_id, role, content, sources, provider, model,
                                 prompt_tokens, completion_tokens, latency_ms, outcome)
-      values (${params.tenantId}, ${conversationId}, 'assistant', ${answer}, ${JSON.stringify(cited)}::jsonb,
+      values (${params.tenantId}, ${conversationId}, 'assistant', ${answer}, ${jsonb(cited)},
               ${provider}, ${model}, ${promptTokens}, ${completionTokens}, ${latencyMs}, ${outcome})
       returning id`;
     await tx`
