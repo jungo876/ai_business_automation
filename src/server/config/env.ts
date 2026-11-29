@@ -54,7 +54,12 @@ const EnvSchema = z
     RATE_LIMIT_ENABLED: bool(true),
     // JSON overrides, e.g. {"public_chat":{"limit":10,"windowSec":60}}
     RATE_LIMIT_OVERRIDES: optionalString,
-    TRUST_PROXY_HEADERS: bool(true),
+    // Only enable behind a reverse proxy / load balancer you control (see SECURITY.md).
+    TRUST_PROXY_HEADERS: bool(false),
+    TRUSTED_PROXY_HOPS: int(1, 1, 10),
+    CLIENT_IP_HEADER: optionalString,
+    // Secret for signing widget embed tokens. Defaults to a key derived from the service key.
+    WIDGET_TOKEN_SECRET: optionalString,
 
     // --- LLM ---
     LLM_PROVIDER: z.enum(["anthropic", "openai_compatible", "none"]).default("none"),

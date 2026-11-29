@@ -4,6 +4,7 @@ import { actorFrom, type Actor } from "../services/context";
 import type { TenantContext } from "../auth/session";
 import { env } from "../config/env";
 import { kickInlineRunner } from "../jobs/runner";
+import { sameOriginPath } from "@/lib/safe-redirect";
 
 export function actor(ctx: { auth: TenantContext; ipHash: string }): Actor {
   return actorFrom(ctx.auth, ctx.ipHash);
@@ -24,6 +25,5 @@ export function afterWrite(): void {
 
 /** Only allow same-site relative redirect targets (prevents open redirects). */
 export function safeNextPath(next: string | null | undefined, fallback = "/dashboard"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  return next.slice(0, 300);
+  return sameOriginPath(next, env().APP_URL) ?? fallback;
 }

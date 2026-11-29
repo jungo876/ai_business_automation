@@ -375,7 +375,7 @@ document.getElementById("enquiry").addEventListener("submit", async (e) => {
         <CardHeader title="Add the chat widget to your website" description="Paste this just before </body> on every page (works with WordPress, Wix, Shopify and plain HTML)." />
         <CardBody className="space-y-4">
           <CopyBox value={snippet} label="Embed code" />
-          <a href={`/widget/${key}`} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-medium text-brand-700 hover:underline">
+          <a href={`/widget/${key}`} target="_blank" rel="noopener" className="inline-block text-sm font-medium text-brand-700 hover:underline">
             Preview widget in a new tab →
           </a>
           <details>
@@ -395,7 +395,7 @@ document.getElementById("enquiry").addEventListener("submit", async (e) => {
                 <Input value={color} onChange={(e) => setColor(e.target.value)} className="w-32 font-mono" aria-label="Hex colour" />
               </div>
             </Field>
-            <Field label="Allowed websites" htmlFor="w-origins" hint="One per line, e.g. https://www.example.in. Leave empty to allow any website.">
+            <Field label="Allowed websites" htmlFor="w-origins" hint="One per line, e.g. https://www.example.in. Leave empty to allow any website. Stops other sites from embedding your widget in browsers; scripted abuse is limited by rate limits and your plan quota.">
               <Textarea id="w-origins" rows={3} value={origins} onChange={(e) => setOrigins(e.target.value)} />
             </Field>
             <div className="flex flex-wrap justify-between gap-2">

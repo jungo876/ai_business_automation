@@ -24,8 +24,9 @@ describe("CSRF origin check", () => {
 });
 
 describe("request helpers", () => {
-  it("parses the first X-Forwarded-For hop", () => {
-    expect(clientIp(req("GET", { "x-forwarded-for": "203.0.113.5, 10.0.0.1" }))).toBe("203.0.113.5");
+  it("takes the client IP from the right of X-Forwarded-For (spoof-resistant)", () => {
+    expect(clientIp(req("GET", { "x-forwarded-for": "6.6.6.6, 203.0.113.5" }))).toBe("203.0.113.5");
+    expect(clientIp(req("GET", { "x-forwarded-for": "not-an-ip" }))).toBe("unknown");
     expect(clientIp(req("GET", {}))).toBe("unknown");
   });
   it("validates UUID params", () => {

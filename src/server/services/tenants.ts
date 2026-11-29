@@ -149,13 +149,20 @@ export async function updateMemberRole(actor: Actor, userId: string, role: Tenan
 }
 
 export async function removeMember(actor: Actor, userId: string): Promise<void> {
-  if (userId !== actor.user.userId) assertCanManage(actor);
+  if (userId === actor.user.userId) {
+    // Leaving a business: delete + audit atomically in one service transaction, scoped to
+    // the caller's own membership (RLS would otherwise reject the audit row after leaving).
+    await withServiceTx(async (tx) => {
+      const rows = await tx`delete from app.tenant_members
+        where tenant_id = ${actor.tenantId} and user_id = ${actor.user.userId} returning user_id`;
+      if (!rows.length) throw notFound("Member");
+      await audit(tx, { tenantId: actor.tenantId, actorUserId: actor.user.userId, actorType: "user", action: "member.leave", entityType: "user", entityId: userId, ipHash: actor.ipHash });
+    });
+    return;
+  }
+  assertCanManage(actor);
   await withUserTx(actor.user, async (tx) => {
-    // Self-removal is allowed for anyone; RLS restricts removing others to admins.
-    const rows =
-      userId === actor.user.userId
-        ? await withServiceTx((s) => s`delete from app.tenant_members where tenant_id = ${actor.tenantId} and user_id = ${userId} returning user_id`)
-        : await tx`delete from app.tenant_members where tenant_id = ${actor.tenantId} and user_id = ${userId} returning user_id`;
+    const rows = await tx`delete from app.tenant_members where tenant_id = ${actor.tenantId} and user_id = ${userId} returning user_id`;
     if (!rows.length) throw notFound("Member");
     await audit(tx, { tenantId: actor.tenantId, actorUserId: actor.user.userId, actorType: "user", action: "member.remove", entityType: "user", entityId: userId, ipHash: actor.ipHash });
   });

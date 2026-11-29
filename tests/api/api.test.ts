@@ -208,6 +208,30 @@ describe.skipIf(!up)(`API v1 over HTTP (${BASE})`, () => {
     });
   });
 
+  describe("website allow-list for the widget (security review M3)", () => {
+    it("blocks unlisted embedding sites and token-less widget calls", async () => {
+      const t = await signedUpClient("api-origins", "Origins Ltd");
+      await t.client.req("/api/v1/settings/business", { method: "PATCH", body: { allowedOrigins: ["https://shop.example"] } });
+      const key = ((await t.client.req("/api/v1/settings/business")).json as { widgetKey: string }).widgetKey;
+
+      const evil = await fetch(`${BASE}/widget/${key}`, { headers: { referer: "https://evil.example/page" } });
+      expect(await evil.text()).toContain("not enabled for this website");
+      const good = await fetch(`${BASE}/widget/${key}`, { headers: { referer: "https://shop.example/contact" } });
+      expect(await good.text()).not.toContain("not enabled for this website");
+
+      const visitor = new Client();
+      const body = { name: "Copycat", email: uniqueEmail("cc") };
+      // Pretending to be our own iframe without a token:
+      expect((await visitor.req("/api/v1/public/leads", { body, headers: { "x-widget-key": key } })).status).toBe(403);
+      // Direct cross-origin call from an unlisted site:
+      expect((await visitor.req("/api/v1/public/leads", { body, headers: { "x-widget-key": key }, origin: "https://evil.example" })).status).toBe(403);
+      // No Origin at all (curl):
+      expect((await visitor.req("/api/v1/public/leads", { body, headers: { "x-widget-key": key }, origin: null })).status).toBe(403);
+      // Allowed site posting its own form:
+      expect((await visitor.req("/api/v1/public/leads", { body, headers: { "x-widget-key": key }, origin: "https://shop.example" })).status).toBe(201);
+    });
+  });
+
   describe("roles & platform admin", () => {
     it("business users cannot reach platform-admin APIs", async () => {
       expect((await alice.client.req("/api/v1/admin/tenants")).status).toBe(403);

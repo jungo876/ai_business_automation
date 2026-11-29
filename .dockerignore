@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+coverage
+playwright-report
+test-results
+blob-report
+.data
+supabase/.temp
+supabase/.branches
+*.log
+load-test-results.json

@@ -393,14 +393,22 @@ export async function createPublicLead(
           or (${input.phone}::text is not null and phone = ${input.phone}::text))
       order by created_at desc limit 1`;
     if (dup[0]) {
-      await addActivity(tx, {
-        tenantId: tenant.id,
-        leadId: dup[0].id,
-        actorUserId: null,
-        type: "duplicate_submission",
-        body: input.message ?? "Submitted the form again",
-        metadata: { source },
-      });
+      // Anyone who knows a lead's email/phone could resubmit, so cap these timeline
+      // entries and truncate the text to limit spam on existing leads.
+      const [{ n }] = await tx<{ n: number }[]>`
+        select count(*)::int as n from app.activities
+        where tenant_id = ${tenant.id} and lead_id = ${dup[0].id} and type = 'duplicate_submission'
+          and created_at > now() - interval '24 hours'`;
+      if (n < 3) {
+        await addActivity(tx, {
+          tenantId: tenant.id,
+          leadId: dup[0].id,
+          actorUserId: null,
+          type: "duplicate_submission",
+          body: (input.message ?? "Submitted the form again").slice(0, 500),
+          metadata: { source },
+        });
+      }
       return { leadId: dup[0].id, duplicate: true };
     }
 

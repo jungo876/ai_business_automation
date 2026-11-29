@@ -6,3 +6,4 @@ process.env.SUPABASE_SERVICE_ROLE_KEY ??= "unit-test-service-key-000000000";
 process.env.APP_ENV = "test";
 process.env.REDIS_URL = "";
 process.env.LOG_LEVEL = "silent";
+process.env.TRUST_PROXY_HEADERS = "true";

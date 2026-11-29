@@ -29,10 +29,10 @@ function storageSet(k: string, v: string) {
   }
 }
 
-async function post<T>(path: string, widgetKey: string, body: unknown): Promise<T> {
+async function post<T>(path: string, widgetKey: string, widgetToken: string, body: unknown): Promise<T> {
   const res = await fetch(`/api/v1/public${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-widget-key": widgetKey },
+    headers: { "content-type": "application/json", "x-widget-key": widgetKey, "x-widget-token": widgetToken },
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
@@ -42,6 +42,7 @@ async function post<T>(path: string, widgetKey: string, body: unknown): Promise<
 
 export function WidgetChat({
   widgetKey,
+  widgetToken,
   businessName,
   assistantName,
   welcome,
@@ -49,6 +50,7 @@ export function WidgetChat({
   leadCaptureEnabled,
 }: {
   widgetKey: string;
+  widgetToken: string;
   businessName: string;
   assistantName: string;
   welcome: string;
@@ -82,7 +84,7 @@ export function WidgetChat({
     if (!restoreFrom) return;
     let cancelled = false;
     fetch(`/api/v1/public/conversations/${restoreFrom}?visitorId=${visitorId}&key=${encodeURIComponent(widgetKey)}`, {
-      headers: { "x-widget-key": widgetKey },
+      headers: { "x-widget-key": widgetKey, "x-widget-token": widgetToken },
     })
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .then((d: { items: Array<{ id: string; role: "user" | "assistant"; content: string; sources: ChatSource[] }> }) => {
@@ -95,16 +97,16 @@ export function WidgetChat({
     return () => {
       cancelled = true;
     };
-  }, [restoreFrom, visitorId, widgetKey]);
+  }, [restoreFrom, visitorId, widgetKey, widgetToken]);
 
   const send = useCallback(
     async (message: string): Promise<ChatReply> => {
-      const reply = await post<ChatReply>("/chat", widgetKey, { message, conversationId: conversationId ?? undefined, visitorId });
+      const reply = await post<ChatReply>("/chat", widgetKey, widgetToken, { message, conversationId: conversationId ?? undefined, visitorId });
       setConversationId(reply.conversationId);
       storageSet(convKey, reply.conversationId);
       return reply;
     },
-    [widgetKey, conversationId, visitorId, convKey],
+    [widgetKey, widgetToken, conversationId, visitorId, convKey],
   );
 
   async function submitLead(e: FormEvent<HTMLFormElement>) {
@@ -113,7 +115,7 @@ export function WidgetChat({
     setLeadBusy(true);
     setLeadError(null);
     try {
-      await post("/leads", widgetKey, {
+      await post("/leads", widgetKey, widgetToken, {
         name: String(fd.get("name") ?? ""),
         phone: String(fd.get("phone") ?? ""),
         email: String(fd.get("email") ?? ""),

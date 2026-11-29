@@ -1,6 +1,6 @@
 import { route } from "@/server/http/handler";
 import { actor, afterWrite, created } from "@/server/http/api";
-import { badRequest, payloadTooLarge } from "@/server/http/errors";
+import { AppError, badRequest, payloadTooLarge } from "@/server/http/errors";
 import { env } from "@/server/config/env";
 import { listDocuments, uploadDocument } from "@/server/services/documents";
 
@@ -22,7 +22,10 @@ export const POST = route(
   },
   async (ctx) => {
     const max = env().UPLOAD_MAX_BYTES;
-    const declared = Number(ctx.req.headers.get("content-length") ?? "0");
+    // formData() buffers the whole body, so require a declared length (no chunked uploads).
+    const declaredHeader = ctx.req.headers.get("content-length");
+    if (!declaredHeader) throw new AppError(411, "length_required", "Content-Length header is required for uploads");
+    const declared = Number(declaredHeader);
     if (declared > max + 64 * 1024) throw payloadTooLarge(`File is larger than ${Math.round(max / 1024 / 1024)} MB`);
     const ct = ctx.req.headers.get("content-type") ?? "";
     if (!ct.includes("multipart/form-data")) throw badRequest("Use multipart/form-data with a 'file' field");

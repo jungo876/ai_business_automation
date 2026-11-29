@@ -1,0 +1,91 @@
+# Production-style stack: web + worker + Redis (+ optional ClamAV).
+# The database, auth and storage are provided by Supabase (cloud project or
+# self-hosted Supabase). See DEPLOYMENT.md.
+#
+#   cp .env.example .env.production   # fill in real values
+#   docker compose --env-file .env.production build
+#   docker compose --env-file .env.production run --rm migrate
+#   docker compose --env-file .env.production up -d
+#   docker compose --env-file .env.production --profile security up -d   # with ClamAV
+#
+# Scale horizontally:  docker compose up -d --scale web=3 --scale worker=2
+# (put a load balancer / reverse proxy with TLS in front of `web`).
+
+x-app-env: &app-env
+  env_file: .env.production
+  restart: unless-stopped
+  environment:
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+    NODE_ENV: production
+
+services:
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Sahayak AI}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-support@example.com}
+    image: ai-business-automation-web:latest
+    <<: *app-env
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  worker:
+    build:
+      context: .
+      target: worker
+    image: ai-business-automation-worker:latest
+    <<: *app-env
+    depends_on:
+      redis:
+        condition: service_healthy
+    stop_grace_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  # One-off: apply database migrations (idempotent).
+  migrate:
+    image: ai-business-automation-worker:latest
+    env_file: .env.production
+    command: ["node", "--import", "tsx", "scripts/migrate.ts"]
+    profiles: ["tools"]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Optional malware scanning for uploads (set CLAMAV_HOST=clamav in .env.production).
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    profiles: ["security"]
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  redis-data:

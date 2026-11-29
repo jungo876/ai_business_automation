@@ -8,9 +8,10 @@ import { Field, FormError, Input } from "@/components/ui/form";
 import { api, ApiError } from "@/lib/api-client";
 import { fieldErrors, loginSchema } from "@/lib/validation";
 import { hardNavigate } from "@/lib/navigation";
+import { sameOriginPath } from "@/lib/safe-redirect";
 
 function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+  return sameOriginPath(next, window.location.origin) ?? "/dashboard";
 }
 
 export function LoginForm() {

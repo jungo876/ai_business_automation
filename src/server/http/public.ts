@@ -2,6 +2,8 @@ import "server-only";
 import { timingSafeEqual } from "node:crypto";
 import { forbidden, notFound } from "./errors";
 import { isTenantActive, resolveWidgetTenant, type WidgetTenant } from "../services/tenants";
+import { isEmbedAllowed, verifyWidgetToken } from "../services/widget-token";
+import { env } from "../config/env";
 
 /**
  * Helpers for anonymous public endpoints used by the embeddable widget and by lead
@@ -11,7 +13,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": origin ?? "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "content-type, x-widget-key, idempotency-key, x-request-id",
+    "Access-Control-Allow-Headers": "content-type, x-widget-key, x-widget-token, idempotency-key, x-request-id",
     "Access-Control-Max-Age": "600",
     Vary: "Origin",
   };
@@ -32,10 +34,17 @@ export async function requireWidgetTenant(req: Request, opts: { requireWidget?: 
   if (!tenant || !isTenantActive(tenant.status)) throw notFound("Widget");
   if (opts.requireWidget && !tenant.ai.widgetEnabled) throw forbidden("The chat widget is disabled for this business");
 
-  const origin = req.headers.get("origin");
-  if (origin && tenant.allowedOrigins.length > 0) {
-    const self = new URL(process.env.APP_URL ?? "http://localhost:3000").origin;
-    if (origin !== self && !tenant.allowedOrigins.includes(origin)) {
+  if (tenant.allowedOrigins.length > 0) {
+    const self = new URL(env().APP_URL).origin;
+    const origin = req.headers.get("origin");
+    if (!origin) throw forbidden("Requests must come from an allowed website");
+    if (origin === self) {
+      // Call from our own widget iframe: it must carry a token proving which website embeds it.
+      const t = verifyWidgetToken(req.headers.get("x-widget-token"), key);
+      if (!t || !isEmbedAllowed(t.origin, tenant.allowedOrigins, self)) {
+        throw forbidden("This website is not allowed to use this widget");
+      }
+    } else if (!tenant.allowedOrigins.includes(origin)) {
       throw forbidden("This website is not allowed to use this widget");
     }
   }
