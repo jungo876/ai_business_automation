@@ -32,6 +32,8 @@ export const DEFAULT_POLICIES = {
   // Authenticated API
   api_user: { limit: 300, windowSec: 60 },
   ai_chat_user: { limit: 30, windowSec: 60 },
+  // Limit comes from AI_USER_DAILY_MESSAGE_LIMIT (see policies()).
+  ai_user_daily: { limit: 200, windowSec: 24 * 60 * 60 },
   upload_user: { limit: 30, windowSec: 60 * 60 },
   invite_user: { limit: 20, windowSec: 60 * 60 },
   admin_user: { limit: 120, windowSec: 60 },
@@ -43,7 +45,10 @@ let policiesCache: Record<PolicyName, Policy> | undefined;
 
 export function policies(): Record<PolicyName, Policy> {
   if (policiesCache) return policiesCache;
-  const merged: Record<string, Policy> = { ...DEFAULT_POLICIES };
+  const merged: Record<string, Policy> = {
+    ...DEFAULT_POLICIES,
+    ai_user_daily: { limit: env().AI_USER_DAILY_MESSAGE_LIMIT, windowSec: 24 * 60 * 60 },
+  };
   const raw = env().RATE_LIMIT_OVERRIDES;
   if (raw) {
     try {

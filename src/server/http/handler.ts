@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { AppError, forbidden, fromDatabaseError } from "./errors";
 import { clientIp, formatIssues, hashIp, isSameOrigin } from "./request";
+import { corsHeaders } from "./public";
 import { runWithContext, sanitizeRequestId, type RequestContext } from "../observability/context";
 import { logger } from "../observability/logger";
 import { metrics } from "../observability/metrics";
@@ -44,6 +45,8 @@ interface RouteOptions<P, A extends AuthMode> {
   rateLimit?: (ctx: HandlerCtx<P, A>) => Array<[PolicyName, string]>;
   /** Enforce same-origin for unsafe methods. Default: true unless auth is "none". */
   csrf?: boolean;
+  /** Add permissive CORS headers to every response, including errors (public endpoints). */
+  cors?: boolean;
 }
 
 type Handler<P, A extends AuthMode> = (ctx: HandlerCtx<P, A>) => Promise<Response | unknown>;
@@ -124,6 +127,9 @@ export function route<P = Record<string, string>, A extends AuthMode = AuthMode>
         "request",
       );
       response.headers.set("x-request-id", requestId);
+      if (opts.cors) {
+        for (const [k, v] of Object.entries(corsHeaders(req.headers.get("origin")))) response.headers.set(k, v);
+      }
       response.headers.set("cache-control", response.headers.get("cache-control") ?? "no-store");
       return response;
     });

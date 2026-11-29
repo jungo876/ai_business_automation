@@ -6,7 +6,23 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "worker": "node --conditions=react-server --env-file=.env.local --import tsx src/worker/index.ts",
+    "worker:prod": "node --conditions=react-server --import tsx src/worker/index.ts",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:all": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "db:start": "supabase start -x realtime,imgproxy,edge-runtime,logflare,vector,supavisor",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:migrate": "node --env-file=.env.local --import tsx scripts/migrate.ts",
+    "seed:demo": "node --conditions=react-server --env-file=.env.local --import tsx scripts/seed-demo.ts",
+    "admin:grant": "node --conditions=react-server --env-file=.env.local --import tsx scripts/grant-platform-admin.ts",
+    "load:test": "node --import tsx scripts/load-test.ts",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -48,5 +64,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }

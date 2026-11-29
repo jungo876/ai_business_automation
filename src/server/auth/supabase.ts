@@ -1,8 +1,10 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { env } from "../config/env";
+
+export { supabaseAdmin } from "./admin";
 
 /**
  * Supabase client bound to the current request's cookies. Used for auth operations
@@ -27,17 +29,4 @@ export async function supabaseServer(): Promise<SupabaseClient> {
       },
     },
   });
-}
-
-const g = globalThis as unknown as { __supabaseAdmin?: SupabaseClient };
-
-/** Service-role client. Server only. Used for Storage and Auth admin APIs. */
-export function supabaseAdmin(): SupabaseClient {
-  if (!g.__supabaseAdmin) {
-    const e = env();
-    g.__supabaseAdmin = createClient(e.NEXT_PUBLIC_SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-  }
-  return g.__supabaseAdmin;
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { supabaseAdmin } from "@/server/auth/supabase";
+import { supabaseAdmin } from "@/server/auth/admin";
 import { sql, withServiceTx, withUserTx, type DbUser } from "@/server/db/client";
 
 export const TEST_PASSWORD = "TestPassw0rd!";

@@ -1,0 +1,193 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CheckCircle2, X } from "lucide-react";
+import { ChatWindow, type ChatMessage } from "@/components/chat/chat-window";
+import type { ChatReply, ChatSource } from "@/lib/types";
+
+function conversationIdIsEmpty(convKey: string): boolean {
+  const c = storageGet(convKey);
+  return !(c && /^[0-9a-f-]{36}$/.test(c));
+}
+
+function randomId(): string {
+  return crypto.randomUUID().replace(/-/g, "");
+}
+
+function storageGet(k: string): string | null {
+  try {
+    return window.localStorage.getItem(k);
+  } catch {
+    return null; // third-party storage can be blocked inside iframes
+  }
+}
+function storageSet(k: string, v: string) {
+  try {
+    window.localStorage.setItem(k, v);
+  } catch {
+    /* ignore */
+  }
+}
+
+async function post<T>(path: string, widgetKey: string, body: unknown): Promise<T> {
+  const res = await fetch(`/api/v1/public${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-widget-key": widgetKey },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+  if (!res.ok) throw new Error(data?.error?.message ?? (res.status === 429 ? "You're sending messages too quickly. Please wait a moment." : "Something went wrong"));
+  return data as T;
+}
+
+export function WidgetChat({
+  widgetKey,
+  businessName,
+  assistantName,
+  welcome,
+  color,
+  leadCaptureEnabled,
+}: {
+  widgetKey: string;
+  businessName: string;
+  assistantName: string;
+  welcome: string;
+  color: string;
+  leadCaptureEnabled: boolean;
+}) {
+  const convKey = `sahayak:conv:${widgetKey}`;
+  // Client-only component (see widget-loader.tsx), so reading storage at init is safe.
+  const [visitorId] = useState<string>(() => {
+    let v = storageGet("sahayak:visitor");
+    if (!v || !/^[A-Za-z0-9_-]{8,64}$/.test(v)) {
+      v = randomId();
+      storageSet("sahayak:visitor", v);
+    }
+    return v;
+  });
+  const [conversationId, setConversationId] = useState<string | null>(() => {
+    const c = storageGet(convKey);
+    return c && /^[0-9a-f-]{36}$/.test(c) ? c : null;
+  });
+  const [history, setHistory] = useState<ChatMessage[]>([]);
+  const [ready, setReady] = useState(() => conversationIdIsEmpty(convKey));
+  const [showLead, setShowLead] = useState(false);
+  const [leadDone, setLeadDone] = useState(false);
+  const [leadError, setLeadError] = useState<string | null>(null);
+  const [leadBusy, setLeadBusy] = useState(false);
+
+  // Restore the visitor's previous conversation (setState happens in async callbacks).
+  const [restoreFrom] = useState(conversationId);
+  useEffect(() => {
+    if (!restoreFrom) return;
+    let cancelled = false;
+    fetch(`/api/v1/public/conversations/${restoreFrom}?visitorId=${visitorId}&key=${encodeURIComponent(widgetKey)}`, {
+      headers: { "x-widget-key": widgetKey },
+    })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d: { items: Array<{ id: string; role: "user" | "assistant"; content: string; sources: ChatSource[] }> }) => {
+        if (!cancelled) setHistory(d.items.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources })));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [restoreFrom, visitorId, widgetKey]);
+
+  const send = useCallback(
+    async (message: string): Promise<ChatReply> => {
+      const reply = await post<ChatReply>("/chat", widgetKey, { message, conversationId: conversationId ?? undefined, visitorId });
+      setConversationId(reply.conversationId);
+      storageSet(convKey, reply.conversationId);
+      return reply;
+    },
+    [widgetKey, conversationId, visitorId, convKey],
+  );
+
+  async function submitLead(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    setLeadBusy(true);
+    setLeadError(null);
+    try {
+      await post("/leads", widgetKey, {
+        name: String(fd.get("name") ?? ""),
+        phone: String(fd.get("phone") ?? ""),
+        email: String(fd.get("email") ?? ""),
+        message: String(fd.get("message") ?? ""),
+        consentMarketing: fd.get("consent") === "on",
+        website: String(fd.get("website") ?? ""),
+        conversationId: conversationId ?? undefined,
+      });
+      setLeadDone(true);
+    } catch (err) {
+      setLeadError((err as Error).message);
+    } finally {
+      setLeadBusy(false);
+    }
+  }
+
+  const leadPanel = leadCaptureEnabled && (showLead || leadDone) && (
+    <div className="border-t border-slate-200 bg-slate-50 p-3">
+      {leadDone ? (
+        <p className="flex items-center gap-2 text-sm text-emerald-700" role="status">
+          <CheckCircle2 className="h-4 w-4" aria-hidden /> Thanks! The {businessName} team will contact you soon.
+        </p>
+      ) : (
+        <form onSubmit={submitLead} className="space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-slate-800">Leave your details and we&apos;ll get back to you</p>
+            <button type="button" onClick={() => setShowLead(false)} aria-label="Close form" className="text-slate-400"><X className="h-4 w-4" /></button>
+          </div>
+          {leadError && <p className="text-xs text-red-600" role="alert">{leadError}</p>}
+          <input name="name" required maxLength={120} placeholder="Your name" aria-label="Your name" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <div className="flex gap-2">
+            <input name="phone" type="tel" maxLength={20} placeholder="Phone" aria-label="Phone" className="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <input name="email" type="email" maxLength={254} placeholder="Email" aria-label="Email" className="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <input name="message" maxLength={500} placeholder="What do you need help with? (optional)" aria-label="Message" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+          <label className="flex items-start gap-2 text-xs text-slate-600">
+            <input type="checkbox" name="consent" className="mt-0.5" /> I agree to be contacted about offers and updates.
+          </label>
+          <button type="submit" disabled={leadBusy} className="w-full rounded-lg py-2 text-sm font-medium text-white disabled:opacity-60" style={{ background: color }}>
+            {leadBusy ? "Sending…" : "Send"}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="flex h-screen flex-col bg-white">
+      <header className="flex items-center justify-between px-4 py-3 text-white" style={{ background: color }}>
+        <div>
+          <p className="text-sm font-semibold">{assistantName}</p>
+          <p className="text-xs opacity-80">{businessName} · usually replies instantly</p>
+        </div>
+        {leadCaptureEnabled && !leadDone && !showLead && (
+          <button onClick={() => setShowLead(true)} className="rounded-md bg-white/15 px-2 py-1 text-xs hover:bg-white/25">Contact me</button>
+        )}
+      </header>
+      {ready ? (
+        <ChatWindow
+          send={send}
+          welcome={welcome}
+          color={color}
+          initialMessages={history}
+          onReply={(r) => {
+            if (r.offerLeadCapture && !leadDone) setShowLead(true);
+          }}
+          footer={leadPanel}
+          className="min-h-0 flex-1"
+        />
+      ) : (
+        <div className="flex-1" />
+      )}
+      <p className="pb-1 text-center text-[10px] text-slate-400">AI answers can be imperfect — please confirm important details with the business.</p>
+    </div>
+  );
+}
