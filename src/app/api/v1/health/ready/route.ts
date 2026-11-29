@@ -32,6 +32,6 @@ export async function GET() {
 
   return Response.json(
     { status: ready ? "ready" : "not_ready", checks, durationMs: Math.round(performance.now() - started) },
-    { status: ready ? 200 : 503, headers: { "cache-control": "no-store" } },
+    { status: ready ? 200 : 503, headers: { "cache-control": "no-store", "x-request-id": crypto.randomUUID() } },
   );
 }

@@ -1,4 +1,5 @@
 import type Redis from "ioredis";
+import { redisReady } from "../cache/redis";
 import { windowIndex, type WindowCounts } from "./algorithm";
 
 /**
@@ -90,6 +91,7 @@ export class RedisStore implements RateLimitStore {
   ) {}
 
   async hit(key: string, limit: number, windowMs: number, nowMs: number, cost: number) {
+    if (!(await redisReady(this.redis, 500))) throw new Error("Redis not ready");
     const w = windowIndex(nowMs, windowMs);
     const tag = `${this.prefix}:{${key}}`;
     const elapsed = nowMs - w * windowMs;

@@ -37,9 +37,30 @@ export function getRedis(): Redis | undefined {
   return client;
 }
 
+/**
+ * Wait (briefly) for the connection to be ready. With the offline queue disabled,
+ * commands issued while connecting fail immediately, so the first requests after boot
+ * would otherwise see Redis as "down".
+ */
+export async function redisReady(r: Redis, timeoutMs = 1000): Promise<boolean> {
+  if (r.status === "ready") return true;
+  if (r.status === "end") return false;
+  return new Promise<boolean>((resolve) => {
+    const done = (ok: boolean) => {
+      clearTimeout(t);
+      r.off("ready", onReady);
+      resolve(ok);
+    };
+    const onReady = () => done(true);
+    const t = setTimeout(() => done(false), timeoutMs);
+    r.once("ready", onReady);
+  });
+}
+
 export async function pingRedis(timeoutMs = 1000): Promise<"ok" | "unconfigured" | "down"> {
   const r = getRedis();
   if (!r) return "unconfigured";
+  if (!(await redisReady(r, timeoutMs))) return "down";
   try {
     const res = await Promise.race([
       r.ping(),
