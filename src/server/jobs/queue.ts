@@ -28,7 +28,10 @@ export interface EnqueueOptions {
   tenantId: string | null;
   type: string;
   payload?: Record<string, unknown>;
+  /** Absolute time (avoid: subject to app-server clock skew). Prefer delayMs. */
   runAt?: Date;
+  /** Delay relative to the DATABASE clock. Default: due immediately (DB now()). */
+  delayMs?: number;
   idempotencyKey?: string;
   maxAttempts?: number;
   priority?: number;
@@ -48,7 +51,13 @@ export async function enqueueJob(db: Db, opts: EnqueueOptions): Promise<string |
       ${opts.tenantId}::uuid,
       ${opts.type},
       ${jsonb(opts.payload ?? {})},
-      ${(opts.runAt ?? new Date()).toISOString()}::timestamptz,
+      ${
+        opts.delayMs
+          ? db`now() + (${Math.max(0, Math.round(opts.delayMs))}::bigint * interval '1 millisecond')`
+          : opts.runAt
+            ? db`${opts.runAt.toISOString()}::timestamptz`
+            : db`null::timestamptz`
+      },
       ${opts.idempotencyKey ?? null},
       ${opts.maxAttempts ?? 5},
       ${opts.priority ?? 100}
@@ -96,7 +105,7 @@ export async function failJob(db: Db, job: Job, err: unknown): Promise<"retry" |
   await db`
     update app.jobs
        set status = 'queued', last_error = ${message}, locked_at = null, locked_by = null,
-           run_at = now() + (${delayMs}::int * interval '1 millisecond')
+           run_at = now() + (${delayMs}::bigint * interval '1 millisecond')
      where id = ${job.id}`;
   return "retry";
 }

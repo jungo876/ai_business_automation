@@ -322,7 +322,7 @@ export async function handleStep(job: Job): Promise<void> {
             tenantId,
             type: "workflow.step",
             payload: { runId: run.id, stepIndex: p.stepIndex, waited: true },
-            runAt: new Date(Date.now() + step.minutes * 60_000),
+            delayMs: step.minutes * 60_000,
             idempotencyKey: `wfwait:${key}`,
           });
           return;
