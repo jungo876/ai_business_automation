@@ -21,6 +21,7 @@ export function SiteHeader() {
         <Logo />
         <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex" aria-label="Main">
           <Link href="/#features" className="hover:text-slate-900">Features</Link>
+          <Link href="/#tour" className="hover:text-slate-900">Product tour</Link>
           <Link href="/#how-it-works" className="hover:text-slate-900">How it works</Link>
           <Link href="/pricing" className="hover:text-slate-900">Pricing</Link>
           <Link href="/contact" className="hover:text-slate-900">Contact</Link>

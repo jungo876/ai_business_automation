@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,6 +8,8 @@ import {
   Bot,
   BookOpen,
   Building2,
+  CalendarDays,
+  Inbox,
   ChevronDown,
   History,
   Kanban,
@@ -44,9 +46,11 @@ export interface ShellProps {
 
 const NAV = [
   { href: "/dashboard", label: "Overview", icon: BarChart3, exact: true },
+  { href: "/dashboard/inbox", label: "Inbox", icon: Inbox, badge: true },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
   { href: "/dashboard/pipeline", label: "Pipeline", icon: Kanban },
   { href: "/dashboard/customers", label: "Customers", icon: UserSquare2 },
+  { href: "/dashboard/appointments", label: "Appointments", icon: CalendarDays },
   { href: "/dashboard/assistant", label: "AI assistant", icon: Bot },
   { href: "/dashboard/knowledge", label: "Knowledge base", icon: BookOpen },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
@@ -58,6 +62,22 @@ export function DashboardShell({ children, user, tenant, memberships, canManage,
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [inboxCount, setInboxCount] = useState(0);
+
+  // Unread / needs-reply conversations badge (refreshed every 30s).
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      api<{ unread: number; attention: number }>("/inbox/counts")
+        .then((c) => alive && setInboxCount(Math.max(c.unread, c.attention)))
+        .catch(() => {});
+    void load();
+    const t = setInterval(load, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
 
   const trialDays = tenant.trialDaysLeft;
 
@@ -73,7 +93,7 @@ export function DashboardShell({ children, user, tenant, memberships, canManage,
 
   const nav = (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4" aria-label="Dashboard">
-      {NAV.filter((n) => !n.manage || canManage).map(({ href, label, icon: Icon, exact }) => {
+      {NAV.filter((n) => !n.manage || canManage).map(({ href, label, icon: Icon, exact, badge }) => {
         const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
@@ -87,7 +107,12 @@ export function DashboardShell({ children, user, tenant, memberships, canManage,
             )}
           >
             <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden />
-            {label}
+            <span className="flex-1">{label}</span>
+            {badge && inboxCount > 0 && (
+              <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white" aria-label={`${inboxCount} conversations need attention`}>
+                {inboxCount > 99 ? "99+" : inboxCount}
+              </span>
+            )}
           </Link>
         );
       })}

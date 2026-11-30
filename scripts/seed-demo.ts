@@ -165,6 +165,44 @@ async function main() {
     );
   }
 
+  // WhatsApp demo number + appointments + a sample inbox conversation (idempotent).
+  await withServiceTx(async (tx) => {
+    await tx`insert into app.channel_accounts (tenant_id, channel, external_id, display_phone, bot_enabled)
+             values (${tenantId}, 'whatsapp', '100000000000001', '+919000000000', true)
+             on conflict (channel, external_id) do nothing`;
+    const [{ n: appts }] = await tx<{ n: number }[]>`select count(*)::int as n from app.appointments where tenant_id = ${tenantId}`;
+    if (appts === 0) {
+      const leads = await tx<{ id: string; name: string; phone: string | null; email: string | null }[]>`
+        select id, name, phone, email from app.leads where tenant_id = ${tenantId} and status in ('qualified', 'proposal') limit 4`;
+      const slots = [
+        { days: 0, hour: 17, title: "Teeth cleaning" },
+        { days: 1, hour: 11, title: "Root canal consultation" },
+        { days: 1, hour: 16, title: "Braces consultation" },
+        { days: 3, hour: 12, title: "Whitening session" },
+      ];
+      for (let i = 0; i < Math.min(leads.length, slots.length); i++) {
+        const l = leads[i];
+        const s = slots[i];
+        await tx`insert into app.appointments (tenant_id, lead_id, title, customer_name, customer_phone, customer_email, starts_at, duration_minutes, created_by)
+                 values (${tenantId}, ${l.id}, ${s.title}, ${l.name}, ${l.phone}, ${l.email},
+                         date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'
+                           + make_interval(days => ${s.days}, hours => ${s.hour}), 30, ${oId})`;
+      }
+    }
+    const [{ n: convs }] = await tx<{ n: number }[]>`select count(*)::int as n from app.conversations where tenant_id = ${tenantId} and channel = 'whatsapp'`;
+    if (convs === 0) {
+      const [c] = await tx<{ id: string }[]>`
+        insert into app.conversations (tenant_id, channel, visitor_id, title, contact_name, contact_phone, mode, needs_attention,
+                                       unread_count, message_count, last_customer_message_at, last_message_at)
+        values (${tenantId}, 'whatsapp', '919811112222', 'Do you do dental implants?', 'Sunita Verma', '+919811112222', 'bot', true,
+                1, 2, now() - interval '20 minutes', now() - interval '19 minutes')
+        returning id`;
+      await tx`insert into app.messages (tenant_id, conversation_id, role, content, outcome, created_at)
+               values (${tenantId}, ${c.id}, 'user', 'Hello, do you do dental implants? What is the EMI option?', 'human', now() - interval '20 minutes'),
+                      (${tenantId}, ${c.id}, 'assistant', 'Yes, we offer dental implants from Rs 30,000 per implant, and no-cost EMI is available on treatments above Rs 20,000. Would you like to book a consultation?', 'ok', now() - interval '19 minutes')`;
+    }
+  });
+
   const [w] = await withServiceTx((tx) => tx<{ widget_key: string }[]>`select widget_key from app.tenants where id = ${tenantId}`);
   console.log(`
 Demo data ready (all data is fictional).
@@ -172,7 +210,8 @@ Demo data ready (all data is fictional).
   Business owner : owner@demo.local / ${PASSWORD}
   Staff member   : staff@demo.local / ${PASSWORD}
   Widget preview : ${env().APP_URL}/widget/${w.widget_key}
-Start the worker (npm run worker) so the knowledge document gets processed.`);
+Start the worker (npm run worker) so the knowledge document gets processed.
+  WhatsApp demo  : npm run wa:simulate -- "Do you open on Sunday?"   (then open /dashboard/inbox)`);
 }
 
 main()

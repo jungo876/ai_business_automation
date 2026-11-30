@@ -7,7 +7,7 @@ import type { ChatReply, ChatSource } from "@/lib/types";
 
 export interface ChatMessage {
   id: string;
-  role: "user" | "assistant";
+  role: "user" | "assistant" | "agent";
   content: string;
   sources?: ChatSource[];
   outcome?: string;
@@ -68,6 +68,9 @@ export function ChatWindow({
   onReply,
   placeholder = "Type your question…",
   className,
+  poll,
+  pollMs = 4000,
+  labels = {},
 }: {
   send: (message: string) => Promise<ChatReply>;
   welcome?: string;
@@ -77,11 +80,36 @@ export function ChatWindow({
   onReply?: (reply: ChatReply) => void;
   placeholder?: string;
   className?: string;
+  /** Poll the server for the full conversation (e.g. staff replies); server list wins. */
+  poll?: () => Promise<ChatMessage[] | null>;
+  pollMs?: number;
+  labels?: { typing?: string; team?: string; sentToTeam?: string; send?: string; message?: string };
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+
+  useEffect(() => {
+    if (!poll) return;
+    const t = setInterval(async () => {
+      if (busyRef.current) return;
+      const server = await poll().catch(() => null);
+      if (!server || busyRef.current) return;
+      setMessages((local) => {
+        const settled = local.filter((m) => !m.pending && !m.error);
+        const same = settled.length === server.length && settled.at(-1)?.content === server.at(-1)?.content;
+        return same ? local : server;
+      });
+    }, pollMs);
+    return () => clearInterval(t);
+  }, [poll, pollMs]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -97,9 +125,16 @@ export function ChatWindow({
     setMessages((m) => [...m, { id: `${tempId}-u`, role: "user", content: text }, { id: tempId, role: "assistant", content: "", pending: true }]);
     try {
       const reply = await send(text);
-      setMessages((m) =>
-        m.map((x) => (x.id === tempId ? { id: reply.messageId, role: "assistant", content: reply.answer, sources: reply.sources, outcome: reply.outcome } : x)),
-      );
+      if (reply.outcome === "human") {
+        // A team member is handling this chat: no AI answer, the message is queued for them.
+        setMessages((m) => m.filter((x) => x.id !== tempId));
+        setNotice(labels.sentToTeam ?? "Sent. A team member will reply here shortly.");
+      } else {
+        setNotice(null);
+        setMessages((m) =>
+          m.map((x) => (x.id === tempId ? { id: reply.messageId, role: "assistant", content: reply.answer, sources: reply.sources, outcome: reply.outcome } : x)),
+        );
+      }
       onReply?.(reply);
     } catch (err) {
       setMessages((m) =>
@@ -128,11 +163,12 @@ export function ChatWindow({
               key={m.id}
               className={cn(
                 "max-w-[90%] rounded-2xl rounded-bl-sm px-3 py-2 text-sm",
-                m.error ? "bg-red-50 text-red-800" : "bg-slate-100 text-slate-800",
+                m.error ? "bg-red-50 text-red-800" : m.role === "agent" ? "border border-emerald-200 bg-emerald-50 text-slate-800" : "bg-slate-100 text-slate-800",
               )}
             >
+              {m.role === "agent" && <p className="mb-0.5 text-[11px] font-semibold text-emerald-700">{labels.team ?? "Team"}</p>}
               {m.pending ? (
-                <span className="inline-flex gap-1 py-1" aria-label="Assistant is typing">
+                <span className="inline-flex gap-1 py-1" aria-label={labels.typing ?? "Assistant is typing"}>
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.3s]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.15s]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" />
@@ -147,6 +183,7 @@ export function ChatWindow({
             </div>
           ),
         )}
+        {notice && <p className="text-center text-xs text-slate-500" role="status">{notice}</p>}
         <div ref={endRef} />
       </div>
       {footer}
@@ -163,7 +200,7 @@ export function ChatWindow({
           rows={1}
           maxLength={2000}
           placeholder={placeholder}
-          aria-label="Message"
+          aria-label={labels.message ?? "Message"}
           className="max-h-32 min-h-10 flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
         />
         <button
@@ -171,7 +208,7 @@ export function ChatWindow({
           disabled={busy || !input.trim()}
           className="flex h-10 w-10 items-center justify-center rounded-xl text-white disabled:opacity-50"
           style={{ background: color }}
-          aria-label="Send"
+          aria-label={labels.send ?? "Send"}
         >
           <SendHorizonal className="h-4 w-4" />
         </button>

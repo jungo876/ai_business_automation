@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ interface AiSettings {
   leadCaptureEnabled: boolean;
   widgetEnabled: boolean;
   widgetColor: string;
+  widgetLanguage: "en" | "hi";
 }
 
 interface Member {
@@ -53,6 +54,7 @@ const TABS = [
   { key: "business", label: "Business" },
   { key: "ai", label: "AI assistant" },
   { key: "widget", label: "Website widget" },
+  { key: "whatsapp", label: "WhatsApp" },
   { key: "team", label: "Team" },
   { key: "plan", label: "Plan & usage" },
 ];
@@ -124,6 +126,7 @@ export function SettingsView(props: {
       {tab === "business" && <BusinessTab business={props.business} disabled={!props.canManage} />}
       {tab === "ai" && <AiTab ai={props.ai} usage={props.usage} providers={props.providers} disabled={!props.canManage} />}
       {tab === "widget" && <WidgetTab business={props.business} ai={props.ai} appUrl={props.appUrl} disabled={!props.canManage} />}
+      {tab === "whatsapp" && <WhatsAppTab appUrl={props.appUrl} canManage={props.canManage} whatsappEnabled={Boolean(props.plan.limits.whatsapp_enabled)} />}
       {tab === "team" && <TeamTab members={props.members} currentUserId={props.currentUserId} role={props.role} canManage={props.canManage} />}
       {tab === "plan" && <PlanTab plan={props.plan} usage={props.usage} />}
     </div>
@@ -318,6 +321,7 @@ function WidgetTab({ business, ai, appUrl, disabled }: { business: Business; ai:
   const [key, setKey] = useState(business.widgetKey);
   const [color, setColor] = useState(ai.widgetColor);
   const [enabled, setEnabled] = useState(ai.widgetEnabled);
+  const [language, setLanguage] = useState<"en" | "hi">(ai.widgetLanguage ?? "en");
   const [origins, setOrigins] = useState(business.allowedOrigins.join("\n"));
   const [saving, setSaving] = useState(false);
 
@@ -345,7 +349,7 @@ document.getElementById("enquiry").addEventListener("submit", async (e) => {
   async function save() {
     setSaving(true);
     try {
-      await api("/settings/ai", { method: "PATCH", body: { widgetColor: color, widgetEnabled: enabled } });
+      await api("/settings/ai", { method: "PATCH", body: { widgetColor: color, widgetEnabled: enabled, widgetLanguage: language } });
       await api("/settings/business", {
         method: "PATCH",
         body: { allowedOrigins: origins.split(/[\n,]/).map((s) => s.trim()).filter(Boolean) },
@@ -389,6 +393,12 @@ document.getElementById("enquiry").addEventListener("submit", async (e) => {
         <CardBody>
           <fieldset disabled={disabled} className="space-y-4">
             <Checkbox label="Widget enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+            <Field label="Widget language" htmlFor="w-lang" hint="Buttons and labels in the widget. The assistant always replies in the customer's language.">
+              <Select id="w-lang" value={language} onChange={(e) => setLanguage(e.target.value as "en" | "hi")}>
+                <option value="en">English</option>
+                <option value="hi">हिन्दी (Hindi)</option>
+              </Select>
+            </Field>
             <Field label="Brand colour" htmlFor="w-color">
               <div className="flex items-center gap-3">
                 <input id="w-color" type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-10 w-14 cursor-pointer rounded border border-slate-300" />
@@ -556,5 +566,115 @@ function PlanTab({ plan, usage }: { plan: { name: string; limits: PlanLimits; st
         <p className="mt-4 text-xs text-slate-500">AI calls in the last 30 days: {formatNumber(usage.requests)}. Online payments are not yet integrated; plan changes are handled by our team.</p>
       </CardBody>
     </Card>
+  );
+}
+
+function WhatsAppTab({ appUrl, canManage, whatsappEnabled }: { appUrl: string; canManage: boolean; whatsappEnabled: boolean }) {
+  const toast = useToast();
+  const [items, setItems] = useState<Array<{ id: string; phoneNumberId: string; displayPhone: string | null; botEnabled: boolean; isActive: boolean }> | null>(null);
+  const [pnid, setPnid] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(
+    () =>
+      api<{ items: Array<{ id: string; phoneNumberId: string; displayPhone: string | null; botEnabled: boolean; isActive: boolean }> }>("/channels/whatsapp")
+        .then((r) => setItems(r.items))
+        .catch(() => setItems([])),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function connect(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/channels/whatsapp", { body: { phoneNumberId: pnid.trim(), displayPhone: phone, botEnabled: true } });
+      setPnid("");
+      setPhone("");
+      toast("WhatsApp number connected");
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? (Object.values(err.fieldErrors())[0] ?? err.message) : "Could not connect");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggle(id: string, botEnabled: boolean) {
+    await api(`/channels/whatsapp/${id}`, { method: "PATCH", body: { botEnabled } });
+    await load();
+  }
+  async function remove(id: string) {
+    if (!window.confirm("Disconnect this WhatsApp number? Messages to it will no longer reach your inbox.")) return;
+    await api(`/channels/whatsapp/${id}`, { method: "DELETE" });
+    await load();
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card>
+        <CardHeader title="Connected WhatsApp numbers" description="Customers who message these numbers appear in your Inbox. The AI answers until someone on your team takes over." />
+        <CardBody className="space-y-4">
+          {!whatsappEnabled && <Notice tone="amber">WhatsApp is included in the Growth plan and above.</Notice>}
+          {items === null ? (
+            <p className="text-sm text-slate-500">Loading…</p>
+          ) : items.length === 0 ? (
+            <p className="text-sm text-slate-500">No numbers connected yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+              {items.map((i) => (
+                <li key={i.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                  <span className="flex-1">
+                    <span className="font-medium">{i.displayPhone ?? "WhatsApp number"}</span>
+                    <span className="block font-mono text-xs text-slate-500">ID {i.phoneNumberId}</span>
+                  </span>
+                  {canManage ? (
+                    <>
+                      <Checkbox label="AI auto-reply" checked={i.botEnabled} onChange={(e) => toggle(i.id, e.target.checked)} />
+                      <button onClick={() => remove(i.id)} className="rounded p-1.5 text-slate-400 hover:text-red-600" aria-label="Disconnect number">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <Badge tone={i.botEnabled ? "green" : "gray"}>{i.botEnabled ? "AI on" : "AI off"}</Badge>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {canManage && whatsappEnabled && (
+            <form onSubmit={connect} className="space-y-3 border-t border-slate-100 pt-4">
+              <FormError message={error} />
+              <Field label="Phone number ID (from Meta)" htmlFor="wa-pnid" hint="WhatsApp Manager, then API Setup, then Phone number ID (a long number)">
+                <Input id="wa-pnid" value={pnid} onChange={(e) => setPnid(e.target.value)} inputMode="numeric" placeholder="109876543210987" />
+              </Field>
+              <Field label="Display phone number" htmlFor="wa-phone">
+                <Input id="wa-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />
+              </Field>
+              <Button type="submit" loading={busy} disabled={!pnid.trim()}>Connect number</Button>
+            </form>
+          )}
+        </CardBody>
+      </Card>
+      <Card>
+        <CardHeader title="Setup with Meta (one time)" description="Uses the official WhatsApp Business Cloud API." />
+        <CardBody className="space-y-3 text-sm text-slate-700">
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>Your provider adds your WhatsApp number to the platform&apos;s WhatsApp Business account in Meta Business Manager.</li>
+            <li>Copy the <b>Phone number ID</b> and connect it here.</li>
+            <li>The platform webhook (configured once by your provider) is:</li>
+          </ol>
+          <CopyBox value={`${appUrl}/api/v1/webhooks/whatsapp`} label="Webhook URL" />
+          <p className="text-xs text-slate-500">
+            WhatsApp allows free-text replies within 24 hours of the customer&apos;s last message. After that, only approved templates (set up in Automations) can be sent.
+          </p>
+        </CardBody>
+      </Card>
+    </div>
   );
 }

@@ -23,7 +23,8 @@
     "admin:grant": "node --conditions=react-server --env-file=.env.local --import tsx scripts/grant-platform-admin.ts",
     "load:test": "node --import tsx scripts/load-test.ts",
     "check": "npm run typecheck && npm run lint && npm test",
-    "test:api": "vitest run --project api"
+    "test:api": "vitest run --project api",
+    "wa:simulate": "node --env-file=.env.local --import tsx scripts/simulate-whatsapp.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

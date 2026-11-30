@@ -10,7 +10,7 @@ await p.goto(B + "/login");
 await p.getByLabel("Email").fill("owner@demo.local"); await p.getByLabel("Password").fill("DemoPassw0rd!");
 await p.getByRole("button", { name: "Sign in" }).click(); await p.waitForURL("**/dashboard");
 await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/02-dashboard.png`, fullPage: true });
-for (const [n, path] of [["03-leads","/dashboard/leads"],["04-pipeline","/dashboard/pipeline"],["05-knowledge","/dashboard/knowledge"],["06-automations","/dashboard/automations"],["07-settings","/dashboard/settings?tab=ai"],["08-admin","/admin"]]) {
+for (const [n, path] of [["03-leads","/dashboard/leads"],["04-pipeline","/dashboard/pipeline"],["05-knowledge","/dashboard/knowledge"],["06-automations","/dashboard/automations"],["07-settings","/dashboard/settings?tab=ai"],["08-admin","/admin"],["11-inbox","/dashboard/inbox"],["12-appointments","/dashboard/appointments"],["13-whatsapp-settings","/dashboard/settings?tab=whatsapp"]]) {
   await p.goto(B + path); await p.waitForTimeout(1200); await p.screenshot({ path: `${out}/${n}.png`, fullPage: true });
 }
 await p.goto(B + "/dashboard/leads"); await p.locator("tbody tr").first().click(); await p.waitForTimeout(1200);

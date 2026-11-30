@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/feedback";
 import { buttonClass } from "@/components/ui/button";
 import { canManage } from "@/server/auth/session";
 import { LeadsTable } from "./leads-table";
+import { ImportLeadsButton } from "./import-dialog";
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -17,9 +18,12 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         description="Every enquiry from your website, chatbot and team in one place."
         actions={
           canManage(ctx.role) && (
-            <a href="/api/v1/leads/export" className={buttonClass("outline", "sm")} download>
-              Export CSV
-            </a>
+            <>
+              <ImportLeadsButton />
+              <a href="/api/v1/leads/export" className={buttonClass("outline", "sm")} download>
+                Export CSV
+              </a>
+            </>
           )
         }
       />

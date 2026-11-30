@@ -10,6 +10,7 @@ import {
   Sparkles,
   Workflow,
   Zap,
+  CalendarDays,
   Stethoscope,
   GraduationCap,
   Building2,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { PricingTable } from "@/components/marketing/pricing";
+import { ProductTour } from "@/components/marketing/product-tour";
 import { APP_NAME } from "@/lib/utils";
 
 // Static, regenerated every 5 minutes (plans come from the DB; falls back to defaults).
@@ -26,10 +28,12 @@ export const revalidate = 300;
 
 const features = [
   { icon: Bot, title: "AI chatbot trained on your business", body: "Upload price lists, FAQs, brochures and policies. The assistant answers customers 24×7 using only your documents — and shows its sources." },
-  { icon: Zap, title: "Instant lead capture", body: "Website forms and chat conversations become leads automatically, with duplicate detection and spam protection built in." },
+  { icon: MessageCircle, title: "WhatsApp AI + team inbox", body: "Customers message your WhatsApp number and get instant answers. Your team sees every chat in one inbox and can take over at any moment." },
+  { icon: Zap, title: "Instant lead capture", body: "Website forms, chats and WhatsApp messages become leads automatically, with duplicate detection and spam protection built in." },
   { icon: Workflow, title: "Follow-up automation", body: "Send a welcome email in seconds, a WhatsApp reminder after a day, and alert your team — without lifting a finger." },
   { icon: Kanban, title: "Simple sales pipeline", body: "Drag leads from New to Won. Notes, calls and every automated message appear on one timeline." },
-  { icon: BarChart3, title: "Clear analytics", body: "See where leads come from, how many convert and how much revenue is in your pipeline — at a glance." },
+  { icon: CalendarDays, title: "Appointments & reminders", body: "Book from any lead. Customers get a reminder the day before, so fewer people miss their slot." },
+  { icon: BarChart3, title: "Clear analytics", body: "See where leads come from, how many convert and how much revenue is in your pipeline, at a glance." },
   { icon: ShieldCheck, title: "Secure by design", body: "Every business's data is isolated at the database level, all actions are audit-logged and your data is never used to train models." },
 ];
 
@@ -141,6 +145,17 @@ export default function LandingPage() {
               <p className="mt-2 text-sm leading-6 text-slate-600">{body}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Product tour (real screens) */}
+      <section id="tour" className="scroll-mt-20 border-t border-slate-100 bg-gradient-to-b from-white to-brand-50/40 py-20">
+        <div className="container-page">
+          <div className="mx-auto mb-10 max-w-2xl text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">See it in action</h2>
+            <p className="mt-4 text-lg text-slate-600">One simple dashboard for your whole team, on desktop or phone.</p>
+          </div>
+          <ProductTour />
         </div>
       </section>
 

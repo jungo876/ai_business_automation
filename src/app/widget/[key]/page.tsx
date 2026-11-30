@@ -45,6 +45,7 @@ export default async function WidgetPage({ params }: { params: Promise<{ key: st
       welcome={tenant.ai.welcomeMessage}
       color={tenant.ai.widgetColor}
       leadCaptureEnabled={tenant.ai.leadCaptureEnabled}
+      language={tenant.ai.language}
     />
   );
 }
