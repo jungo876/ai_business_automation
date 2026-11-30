@@ -5,7 +5,7 @@
 **Result:** a deployable multi-tenant AI business automation platform. It has:
 - 242 tracked files, about 18,000 lines of source, tests, scripts and SQL;
 - 10 commits, all pushed to `github.com/jungo876/ai_business_automation` (`main`);
-- 172 automated tests, all passing.
+- 173 automated tests, all passing.
 
 **Status legend:**
 - ✅ implemented and tested
@@ -94,7 +94,7 @@ See [SECURITY.md](SECURITY.md).
 ## 7. Tests executed (actual results, final run)
 | Suite | Result |
 |---|---|
-| Unit (Vitest) | **83 / 83 passed** |
+| Unit (Vitest) | **84 / 84 passed** |
 | Integration (real Postgres/RLS, Storage, Redis, SMTP, Ollama) | **56 / 56 passed** |
 | HTTP API (against `next start`) | **24 / 24 passed** |
 | E2E (Playwright, desktop and mobile) | **9 / 9 passed** |

@@ -36,7 +36,7 @@ export function PipelineBoard({ initial }: { initial: Record<LeadStatus, Lead[]>
 
   return (
     <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-0">
-      <div className="grid min-w-[1100px] grid-cols-6 gap-4">
+      <div className="grid min-w-[1380px] grid-cols-6 gap-3">
         {LEAD_STATUSES.map((status) => {
           const leads = cols[status];
           const total = leads.reduce((s, l) => s + (l.dealValue ?? 0), 0);
@@ -58,13 +58,13 @@ export function PipelineBoard({ initial }: { initial: Record<LeadStatus, Lead[]>
               }}
               className={cn("flex min-h-[60vh] flex-col rounded-xl border bg-slate-100/70 p-2 transition", over === status ? "border-brand-400 bg-brand-50" : "border-transparent")}
             >
-              <header className="flex items-center justify-between px-2 py-2">
+              <header className="px-2 py-2">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS_COLORS[status] }} />
-                  <h2 className="text-sm font-semibold text-slate-800">{LEAD_STATUS_LABELS[status]}</h2>
-                  <span className="rounded-full bg-white px-2 text-xs text-slate-500">{leads.length}</span>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLORS[status] }} />
+                  <h2 className="truncate text-sm font-semibold text-slate-800">{LEAD_STATUS_LABELS[status]}</h2>
+                  <span className="ml-auto rounded-full bg-white px-2 text-xs text-slate-500">{leads.length}</span>
                 </div>
-                {total > 0 && <span className="text-xs text-slate-500">{formatINR(total)}</span>}
+                <p className="mt-0.5 h-4 pl-4.5 text-xs text-slate-500">{total > 0 ? formatINR(total) : ""}</p>
               </header>
               <ul className="flex flex-1 flex-col gap-2">
                 {leads.map((lead) => (
@@ -79,12 +79,12 @@ export function PipelineBoard({ initial }: { initial: Record<LeadStatus, Lead[]>
                       {lead.name}
                     </Link>
                     {lead.company && <p className="text-xs text-slate-500">{lead.company}</p>}
-                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-                      <span>{lead.dealValue ? formatINR(lead.dealValue) : timeAgo(lead.lastActivityAt)}</span>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500">
+                      <span className="truncate">{lead.dealValue ? formatINR(lead.dealValue) : timeAgo(lead.lastActivityAt)}</span>
                       <select
                         value={lead.status}
                         onChange={(e) => move(lead, e.target.value as LeadStatus)}
-                        className="rounded border-none bg-transparent py-0 pl-1 pr-5 text-xs text-slate-500 focus:ring-1"
+                        className="max-w-[6.5rem] min-w-0 shrink rounded border border-slate-200 bg-white py-0.5 pl-1 pr-1 text-xs text-slate-600 focus:ring-1"
                         aria-label={`Move ${lead.name}`}
                       >
                         {LEAD_STATUSES.map((s) => (

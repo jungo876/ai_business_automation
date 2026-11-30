@@ -58,6 +58,7 @@ Status legend: `[x]` done and verified · `[~]` partial or unverified externally
       CLIENT_ONBOARDING, SALES_PLAYBOOK, PRODUCTION_READINESS, OVERNIGHT_REPORT
 
 ## Open (next)
+- [x] CSV export of leads (formula-injection safe, audited)
 - [ ] Razorpay billing
 - [ ] Staging deployment and cloud load test
 - [ ] Live verification of Anthropic, Resend and WhatsApp

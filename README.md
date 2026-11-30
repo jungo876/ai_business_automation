@@ -11,7 +11,7 @@ The product name is white-label (`NEXT_PUBLIC_APP_NAME`).
 | **Stack** | Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres 17 + pgvector, Auth, Storage) · Redis · postgres.js · Zod |
 | **AI** | Anthropic Claude (official SDK) or any OpenAI-compatible API (OpenAI, Groq, OpenRouter, Gemini, **local Ollama — free**) |
 | **Jobs** | Postgres queue (`FOR UPDATE SKIP LOCKED`) + separate worker process |
-| **Tests** | 83 unit · 56 integration (real DB/Redis/SMTP/storage) · 24 HTTP API · 9 Playwright E2E |
+| **Tests** | 84 unit · 56 integration (real DB/Redis/SMTP/storage) · 24 HTTP API · 9 Playwright E2E |
 
 > **Status:** the codebase is production-oriented and fully tested locally. It has **not** been
 > deployed to a public environment or load-tested at production scale.

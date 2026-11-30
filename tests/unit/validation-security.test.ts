@@ -181,3 +181,16 @@ describe("environment validation", () => {
     expect(() => parseEnv({ ...base, EMAIL_PROVIDER: "resend" })).toThrow(/RESEND_API_KEY/);
   });
 });
+
+describe("CSV export safety", async () => {
+  const { csvCell, toCsv } = await import("@/server/services/export");
+  it("neutralises spreadsheet formulas and quotes special characters", () => {
+    expect(csvCell("=HYPERLINK(\"http://evil\")")).toBe("\"'=HYPERLINK(\"\"http://evil\"\")\"");
+    expect(csvCell("+91 98765")).toBe("'+91 98765");
+    expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(csvCell("a,b")).toBe("\"a,b\"");
+    expect(csvCell(null)).toBe("");
+    expect(csvCell(["x", "y"])).toBe("x; y");
+    expect(toCsv(["A", "B"], [[1, "two"]])).toBe("A,B\r\n1,two\r\n");
+  });
+});
