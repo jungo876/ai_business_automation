@@ -38,10 +38,13 @@ export interface AiSettingsRow {
 export interface ChatParams {
   tenantId: string;
   limits: PlanLimits;
-  channel: "widget" | "dashboard";
+  channel: "widget" | "dashboard" | "whatsapp";
   message: string;
   conversationId?: string;
+  /** Widget visitor id, or the customer's WhatsApp id (phone) for the whatsapp channel. */
   visitorId?: string;
+  /** The user's message is already stored (WhatsApp inbound): answer it, don't insert again. */
+  existingUserMessageId?: string;
   /** Present for dashboard (authenticated) chats. */
   user?: DbUser;
 }
@@ -68,7 +71,31 @@ export async function chat(params: ChatParams): Promise<ChatReply> {
   if (message.length > e.AI_MAX_INPUT_CHARS) {
     throw validationError([{ path: "message", message: `Message must be at most ${e.AI_MAX_INPUT_CHARS} characters` }]);
   }
-  if (params.channel === "widget" && !params.visitorId) throw badRequest("visitorId is required");
+  if ((params.channel === "widget" || params.channel === "whatsapp") && !params.visitorId) {
+    throw badRequest("visitorId is required");
+  }
+
+  // Human takeover: while staff own a customer conversation, store the customer's
+  // message for the inbox and let a person answer (no AI call, no AI quota).
+  if (params.conversationId && params.channel === "widget" && !params.existingUserMessageId) {
+    const human = await withServiceTx(async (tx) => {
+      const [c] = await tx<{ id: string; mode: string }[]>`
+        select id, mode from app.conversations
+        where tenant_id = ${params.tenantId} and id = ${params.conversationId!} and channel = 'widget'
+          and visitor_id = ${params.visitorId!} and status = 'open'`;
+      if (!c || c.mode !== "human") return null;
+      const [m] = await tx<{ id: string }[]>`
+        insert into app.messages (tenant_id, conversation_id, role, content, outcome)
+        values (${params.tenantId}, ${c.id}, 'user', ${message}, 'human') returning id`;
+      await tx`update app.conversations set message_count = message_count + 1, last_message_at = now(),
+                 last_customer_message_at = now(), unread_count = unread_count + 1
+               where id = ${c.id}`;
+      return { conversationId: c.id, messageId: m.id };
+    });
+    if (human) {
+      return { ...human, answer: "", sources: [], outcome: "human", offerLeadCapture: false };
+    }
+  }
 
   // Per-user daily cap for authenticated users (protects tenants from one runaway user).
   if (params.user) {
@@ -100,17 +127,19 @@ export async function chat(params: ChatParams): Promise<ChatReply> {
       // Widget visitors may only continue their own conversation (prevents reading
       // someone else's chat by guessing an id).
       const owned =
-        c && (params.channel === "widget" ? c.visitor_id === params.visitorId : c.user_id === params.user?.userId);
+        c && (params.channel === "dashboard" ? c.user_id === params.user?.userId : c.visitor_id === params.visitorId);
       if (!owned) {
         conversationId = null;
       } else {
-        const rows = await tx<{ role: "user" | "assistant"; content: string }[]>`
+        const rows = await tx<{ role: "user" | "assistant" | "agent"; content: string }[]>`
           select role, content from (
             select role, content, created_at from app.messages
             where tenant_id = ${params.tenantId} and conversation_id = ${conversationId}
+              and (${params.existingUserMessageId ?? null}::uuid is null or id <> ${params.existingUserMessageId ?? null}::uuid)
             order by created_at desc limit ${e.AI_HISTORY_MESSAGES}
           ) m order by created_at asc`;
-        history = rows.map((r) => ({ role: r.role, content: r.content.slice(0, 2000) }));
+        // Staff replies count as the business's side of the conversation.
+        history = rows.map((r) => ({ role: r.role === "user" ? "user" : "assistant", content: r.content.slice(0, 2000) }));
       }
     }
 
@@ -199,6 +228,7 @@ export async function chat(params: ChatParams): Promise<ChatReply> {
   // ---- Phase 3: persist -----------------------------------------------------
   const persisted = await run(async (tx) => {
     let conversationId = prep.conversationId;
+    const customerFacing = params.channel !== "dashboard";
     if (!conversationId) {
       const [c] = await tx<{ id: string }[]>`
         insert into app.conversations (tenant_id, channel, visitor_id, user_id, title)
@@ -207,9 +237,11 @@ export async function chat(params: ChatParams): Promise<ChatReply> {
         returning id`;
       conversationId = c.id;
     }
-    await tx`
-      insert into app.messages (tenant_id, conversation_id, role, content)
-      values (${params.tenantId}, ${conversationId}, 'user', ${message})`;
+    if (!params.existingUserMessageId) {
+      await tx`
+        insert into app.messages (tenant_id, conversation_id, role, content)
+        values (${params.tenantId}, ${conversationId}, 'user', ${message})`;
+    }
     const [m] = await tx<{ id: string }[]>`
       insert into app.messages (tenant_id, conversation_id, role, content, sources, provider, model,
                                 prompt_tokens, completion_tokens, latency_ms, outcome)
@@ -217,7 +249,13 @@ export async function chat(params: ChatParams): Promise<ChatReply> {
               ${provider}, ${model}, ${promptTokens}, ${completionTokens}, ${latencyMs}, ${outcome})
       returning id`;
     await tx`
-      update app.conversations set message_count = message_count + 2, last_message_at = now()
+      update app.conversations set
+        message_count = message_count + ${params.existingUserMessageId ? 1 : 2},
+        last_message_at = now(),
+        last_customer_message_at = case when ${customerFacing} then now() else last_customer_message_at end,
+        needs_attention = needs_attention or ${customerFacing && offerLeadCapture},
+        status = case when ${params.channel === "widget"} then 'open' else status end,
+        unread_count = unread_count + ${params.channel === "widget" ? 1 : 0}
       where tenant_id = ${params.tenantId} and id = ${conversationId}`;
     if (provider) {
       await tx`

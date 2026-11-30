@@ -24,9 +24,23 @@ export interface WhatsAppTemplateMessage {
   idempotencyKey: string;
 }
 
+export interface WhatsAppTextMessage {
+  to: string; // E.164 or WhatsApp id (digits)
+  body: string;
+  /** Business phone number id to send from (per-tenant number); defaults to the platform number. */
+  fromPhoneNumberId?: string;
+}
+
 export interface WhatsAppProvider {
   readonly name: string;
   sendTemplate(msg: WhatsAppTemplateMessage): Promise<SendResult>;
+  /** Free-form text: only allowed within 24h of the customer's last message (Meta policy). */
+  sendText(msg: WhatsAppTextMessage): Promise<SendResult>;
+}
+
+/** Meta's customer-service window: free-form replies allowed for 24h after the last customer message. */
+export function withinServiceWindow(lastCustomerMessageAt: Date | null, now = Date.now()): boolean {
+  return !!lastCustomerMessageAt && now - lastCustomerMessageAt.getTime() < 24 * 60 * 60 * 1000;
 }
 
 class MetaCloudProvider implements WhatsAppProvider {
@@ -37,8 +51,16 @@ class MetaCloudProvider implements WhatsAppProvider {
     private readonly version: string,
   ) {}
 
+  async sendText(msg: WhatsAppTextMessage): Promise<SendResult> {
+    return this.post(msg.fromPhoneNumberId ?? this.phoneNumberId, {
+      messaging_product: "whatsapp",
+      to: msg.to.replace(/^\+/, ""),
+      type: "text",
+      text: { body: msg.body.slice(0, 4096), preview_url: false },
+    });
+  }
+
   async sendTemplate(msg: WhatsAppTemplateMessage): Promise<SendResult> {
-    const url = `https://graph.facebook.com/${this.version}/${encodeURIComponent(this.phoneNumberId)}/messages`;
     const body = {
       messaging_product: "whatsapp",
       to: msg.to.replace(/^\+/, ""),
@@ -51,6 +73,11 @@ class MetaCloudProvider implements WhatsAppProvider {
           : [],
       },
     };
+    return this.post(this.phoneNumberId, body);
+  }
+
+  private async post(phoneNumberId: string, body: unknown): Promise<SendResult> {
+    const url = `https://graph.facebook.com/${this.version}/${encodeURIComponent(phoneNumberId)}/messages`;
     let res: Response;
     try {
       res = await fetch(url, {
@@ -80,6 +107,10 @@ class MetaCloudProvider implements WhatsAppProvider {
 /** DEVELOPMENT ONLY. Records the attempt, delivers nothing. Rejected in production by env validation. */
 class MockProvider implements WhatsAppProvider {
   readonly name = "mock";
+  async sendText(msg: WhatsAppTextMessage): Promise<SendResult> {
+    logger.info({ chars: msg.body.length }, "whatsapp_mock_text_not_delivered");
+    return { providerMessageId: `mock-text-${Date.now()}`, delivered: false };
+  }
   async sendTemplate(msg: WhatsAppTemplateMessage): Promise<SendResult> {
     logger.info({ template: msg.templateName, params: msg.bodyParams.length }, "whatsapp_mock_provider_not_delivered");
     return { providerMessageId: `mock-${msg.idempotencyKey}`, delivered: false };
@@ -87,6 +118,10 @@ class MockProvider implements WhatsAppProvider {
 }
 
 let provider: WhatsAppProvider | null | undefined;
+
+export function setWhatsAppProviderForTests(p: WhatsAppProvider | null | undefined) {
+  provider = p;
+}
 
 export function whatsAppProvider(): WhatsAppProvider | null {
   if (provider === undefined) {

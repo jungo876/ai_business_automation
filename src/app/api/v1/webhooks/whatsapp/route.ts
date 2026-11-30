@@ -5,6 +5,8 @@ import { env } from "@/server/config/env";
 import { withServiceTx } from "@/server/db/client";
 import { verifyMetaSignature } from "@/server/notifications/whatsapp";
 import { logger } from "@/server/observability/logger";
+import { afterWrite } from "@/server/http/api";
+import { handleInboundMessage, parseInboundMessages } from "@/server/services/whatsapp-inbound";
 
 /**
  * Meta WhatsApp Cloud API webhook.
@@ -12,9 +14,9 @@ import { logger } from "@/server/observability/logger";
  * POST - delivery status updates (sent/delivered/read/failed) for our outbound messages.
  *        Requests must carry a valid X-Hub-Signature-256 (HMAC with WHATSAPP_APP_SECRET).
  *
- * Inbound customer messages are acknowledged and logged (metadata only). Routing them
- * into per-tenant conversations requires per-tenant WhatsApp numbers (Embedded Signup),
- * which is on the roadmap.
+ * POST - also inbound customer messages: routed to the business that owns the receiving
+ *        number (app.channel_accounts), stored in the shared Inbox, linked to a lead and
+ *        answered by the AI assistant while the conversation is in bot mode.
  */
 export const GET = route({ name: "webhooks.whatsapp.verify", auth: "none", csrf: false }, async (ctx) => {
   const url = new URL(ctx.req.url);
@@ -64,7 +66,14 @@ export const POST = route(
         inbound += change.value?.messages?.length ?? 0;
       }
     }
-    logger.info({ statuses, inbound }, "whatsapp_webhook_processed");
+    // Inbound customer messages (deduplicated by message id; Meta retries webhooks).
+    let routed = 0;
+    for (const msg of parseInboundMessages(payload)) {
+      const r = await handleInboundMessage(msg);
+      if (r?.messageId) routed++;
+    }
+    if (routed) afterWrite();
+    logger.info({ statuses, inbound, routed }, "whatsapp_webhook_processed");
     // Always 200 quickly so Meta does not retry storms.
     return NextResponse.json({ ok: true });
   },

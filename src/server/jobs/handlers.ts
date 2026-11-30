@@ -5,6 +5,8 @@ import { handleStep, handleTrigger } from "../automation/workflows";
 import { dashboardLink, deliverOutbound, queueEmail } from "../notifications/outbound";
 import { logger } from "../observability/logger";
 import { PermanentJobError, reclaimStaleJobs, type Job } from "./queue";
+import { whatsappReply, whatsappSendText } from "./whatsapp-jobs";
+import { appointmentReminder } from "../services/appointments";
 
 export type JobHandler = (job: Job) => Promise<void>;
 
@@ -123,6 +125,9 @@ export const handlers: Record<string, JobHandler> = {
   "notification.invite": sendInvite,
   "notification.enquiry": notifyEnquiry,
   "maintenance.cleanup": maintenance,
+  "whatsapp.reply": whatsappReply,
+  "whatsapp.send_text": whatsappSendText,
+  "appointment.reminder": appointmentReminder,
   "test.noop": async () => {},
   "test.fail": async (job) => {
     if (job.payload.permanent) throw new PermanentJobError("permanent test failure");

@@ -18,6 +18,7 @@ export interface AiSettings {
   leadCaptureEnabled: boolean;
   widgetEnabled: boolean;
   widgetColor: string;
+  widgetLanguage: "en" | "hi";
   updatedAt: string;
 }
 
@@ -33,6 +34,7 @@ interface Row {
   lead_capture_enabled: boolean;
   widget_enabled: boolean;
   widget_color: string;
+  widget_language: "en" | "hi";
   updated_at: Date;
 }
 
@@ -48,11 +50,12 @@ const map = (r: Row): AiSettings => ({
   leadCaptureEnabled: r.lead_capture_enabled,
   widgetEnabled: r.widget_enabled,
   widgetColor: r.widget_color,
+  widgetLanguage: r.widget_language,
   updatedAt: r.updated_at.toISOString(),
 });
 
 const COLS = `assistant_name, welcome_message, system_instructions, fallback_behavior, temperature::text,
-  max_answer_tokens, retrieval_top_k, min_similarity::text, lead_capture_enabled, widget_enabled, widget_color, updated_at`;
+  max_answer_tokens, retrieval_top_k, min_similarity::text, lead_capture_enabled, widget_enabled, widget_color, widget_language, updated_at`;
 
 export async function getAiSettings(actor: Actor): Promise<AiSettings> {
   const rows = await withUserTx(actor.user, (tx) => tx<Row[]>`
@@ -76,6 +79,7 @@ export async function updateAiSettings(actor: Actor, patch: z.infer<typeof aiSet
     if (patch.leadCaptureEnabled !== undefined) columns.lead_capture_enabled = patch.leadCaptureEnabled;
     if (patch.widgetEnabled !== undefined) columns.widget_enabled = patch.widgetEnabled;
     if (patch.widgetColor !== undefined) columns.widget_color = patch.widgetColor;
+    if (patch.widgetLanguage !== undefined) columns.widget_language = patch.widgetLanguage;
     columns.updated_by = actor.user.userId;
 
     const keys = Object.keys(columns);

@@ -232,6 +232,7 @@ export const aiSettingsSchema = z
     leadCaptureEnabled: z.boolean(),
     widgetEnabled: z.boolean(),
     widgetColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a hex colour like #4f46e5"),
+    widgetLanguage: z.enum(["en", "hi"]),
   })
   .partial();
 
@@ -343,3 +344,49 @@ export function fieldErrors(error: z.ZodError): Record<string, string> {
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Inbox, channels, appointments
+// ---------------------------------------------------------------------------
+export const inboxReplySchema = z.object({ text: requiredText(1, 4000, "Message") });
+
+export const conversationPatchSchema = z
+  .object({
+    mode: z.enum(["bot", "human"]),
+    status: z.enum(["open", "closed"]),
+    assignedTo: z.uuid().nullable(),
+    needsAttention: z.boolean(),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update" });
+
+export const channelAccountSchema = z.object({
+  phoneNumberId: z.string().regex(/^\d{5,30}$/, "Phone number ID is the numeric ID from Meta (WhatsApp Manager → API Setup)"),
+  displayPhone: optionalPhone,
+  botEnabled: z.boolean().default(true),
+});
+
+export const appointmentSchema = z
+  .object({
+    leadId: z.uuid().nullable().optional(),
+    title: requiredText(1, 160, "Title"),
+    customerName: optionalText(120),
+    customerPhone: optionalPhone,
+    customerEmail: optionalEmail,
+    startsAt: z.iso.datetime({ offset: true }),
+    durationMinutes: z.coerce.number().int().min(5).max(600).default(30),
+    notes: optionalText(2000),
+    assignedTo: z.uuid().nullable().optional(),
+  })
+  .refine((v) => v.leadId || v.customerName, { message: "Choose a lead or enter the customer's name", path: ["customerName"] });
+
+export const appointmentUpdateSchema = z
+  .object({
+    title: requiredText(1, 160, "Title"),
+    startsAt: z.iso.datetime({ offset: true }),
+    durationMinutes: z.coerce.number().int().min(5).max(600),
+    status: z.enum(["scheduled", "completed", "cancelled", "no_show"]),
+    notes: optionalText(2000),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update" });

@@ -102,7 +102,7 @@ export interface ChatSource {
   score: number;
 }
 
-export type ChatOutcome = "ok" | "degraded" | "refused" | "error" | "no_context";
+export type ChatOutcome = "ok" | "degraded" | "refused" | "error" | "no_context" | "human";
 
 export interface ChatReply {
   conversationId: string;

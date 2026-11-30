@@ -241,6 +241,7 @@ export interface WidgetTenant {
     widgetEnabled: boolean;
     widgetColor: string;
     leadCaptureEnabled: boolean;
+    language: "en" | "hi";
   };
 }
 
@@ -256,11 +257,11 @@ export async function resolveWidgetTenant(widgetKey: string): Promise<WidgetTena
     {
       id: string; name: string; status: string; limits: PlanLimits; settings: Record<string, unknown>;
       assistant_name: string; welcome_message: string; widget_enabled: boolean; widget_color: string;
-      lead_capture_enabled: boolean;
+      lead_capture_enabled: boolean; widget_language: "en" | "hi";
     }[]
   >`
     select t.id, t.name, t.status, p.limits, t.settings, s.assistant_name, s.welcome_message,
-           s.widget_enabled, s.widget_color, s.lead_capture_enabled
+           s.widget_enabled, s.widget_color, s.lead_capture_enabled, s.widget_language
     from app.tenants t
     join app.plans p on p.id = t.plan_id
     join app.ai_settings s on s.tenant_id = t.id
@@ -279,6 +280,7 @@ export async function resolveWidgetTenant(widgetKey: string): Promise<WidgetTena
           widgetEnabled: r.widget_enabled,
           widgetColor: r.widget_color,
           leadCaptureEnabled: r.lead_capture_enabled,
+          language: r.widget_language ?? "en",
         },
       }
     : null;
