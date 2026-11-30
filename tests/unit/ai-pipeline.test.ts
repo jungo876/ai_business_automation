@@ -145,3 +145,18 @@ describe("retrieval helpers", () => {
     expect(() => toVectorLiteral([Number.NaN], 4)).toThrow();
   });
 });
+
+describe("source inference when the model omits citations", async () => {
+  const { inferSources } = await import("@/server/ai/prompt");
+  const srcs = [
+    { index: 1, documentId: "d", chunkId: "a", title: "FAQ", snippet: "", score: 0.5 },
+    { index: 2, documentId: "d", chunkId: "b", title: "Parking", snippet: "", score: 0.4 },
+  ];
+  const contents = ["Teeth cleaning costs Rs 1500 per session.", "Free parking is available in the basement."];
+  it("attributes the source sharing the price and key words", () => {
+    expect(inferSources("Teeth cleaning costs ₹1,500 per session.", srcs, contents).map((s) => s.index)).toEqual([1]);
+  });
+  it("attributes nothing when there is no real overlap", () => {
+    expect(inferSources("Hello! How can I help you today?", srcs, contents)).toEqual([]);
+  });
+});

@@ -5,7 +5,7 @@ import { logger, errorInfo } from "../observability/logger";
 import { checkRateLimit } from "../ratelimit/limiter";
 import { tooManyRequests } from "../http/errors";
 import { consumeQuota } from "../services/context";
-import { buildSystemPrompt, extractiveFallback, processCitations, suggestsHandoff } from "./prompt";
+import { buildSystemPrompt, extractiveFallback, inferSources, processCitations, suggestsHandoff } from "./prompt";
 import { estimateCostUsd, generate, isChatConfigured } from "./registry";
 import { retrieve, toChatSources } from "./retrieval";
 import { AiNotConfiguredError, type ChatTurn } from "./types";
@@ -175,6 +175,11 @@ export async function chat(params: ChatParams): Promise<ChatReply> {
         const processed = processCitations(result.text, sources);
         answer = processed.text.slice(0, 6000);
         cited = processed.cited;
+        // Some models answer correctly but omit [n] markers: attribute sources whose text
+        // clearly overlaps the answer (shared numbers / distinctive words), never at random.
+        if (cited.length === 0 && sources.length && !suggestsHandoff(answer)) {
+          cited = inferSources(answer, sources, prep.retrieval.chunks.map((c) => c.content));
+        }
         outcome = sources.length === 0 ? "no_context" : "ok";
       }
     } catch (err) {

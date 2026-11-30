@@ -39,6 +39,15 @@ npm run test:api && npm run test:e2e
 7. The pool was closed by a sibling test suite (teardown ordering).
 8. Two buttons had ambiguous accessible names ("Send").
 9. The worker image was missing its runtime dependency `tsx`.
+10. Answers from small models without `[n]` markers showed no sources. Sources are now
+    attributed by content overlap (`inferSources`).
+11. Pipeline columns overflowed (found by screenshot review).
+
+## Known flakiness
+The E2E owner journey calls the **real configured LLM**. On the first run after a local model
+has been unloaded (Ollama unloads idle models after 5 minutes), the cold load can exceed
+timeouts. Playwright retries once. In 5 consecutive local runs, 4 passed first time and all
+passed with the retry.
 
 ## Not covered yet
 - Visual regression testing.

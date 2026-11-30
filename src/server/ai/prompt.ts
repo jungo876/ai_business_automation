@@ -100,6 +100,37 @@ export function processCitations(
   return { text, cited };
 }
 
+const STOP = new Set("the and for are you your our with this that from have has was were will can not but any all its it's about into than then them they what when where which who how per".split(" "));
+
+function salientTokens(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().replace(/[,₹]/g, "").match(/[\p{L}\p{N}]+/gu) ?? []) {
+    if (/^\d+$/.test(raw) ? raw.length >= 2 : raw.length >= 4 && !STOP.has(raw)) out.add(raw);
+  }
+  return out;
+}
+
+/**
+ * Attribute sources to an answer that has no citation markers, using lexical overlap
+ * with the full chunk text. Numbers (prices, times) count double. Returns at most two
+ * sources and only those with substantial overlap.
+ */
+export function inferSources(answer: string, sources: ChatSource[], contents: string[]): ChatSource[] {
+  const a = salientTokens(answer);
+  if (a.size === 0) return [];
+  const scored = sources.map((s, i) => {
+    const c = salientTokens(contents[i] ?? s.snippet);
+    let score = 0;
+    for (const t of a) if (c.has(t)) score += /^\d+$/.test(t) ? 2 : 1;
+    return { s, score };
+  });
+  return scored
+    .filter((x) => x.score >= 3)
+    .sort((x, y) => y.score - x.score)
+    .slice(0, 2)
+    .map((x) => x.s);
+}
+
 const HANDOFF_PATTERNS = [
   /don't have (that|this|enough) information/i,
   /do not have (that|this|enough) information/i,
