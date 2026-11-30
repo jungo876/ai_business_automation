@@ -1,5 +1,10 @@
 # Sales playbook and demo script
 
+**Sales deck (10 slides, presentable and downloadable as PPTX/PDF):**
+https://claude.ai/artifact/UYFH2NM1SBgJuNig8Yz8fv. It is private until you share it from
+its Share menu. Fill in the `[Your name] / [Phone]` placeholders and confirm prices before
+presenting.
+
 ## Positioning
 **For** clinics, coaching institutes, real-estate brokers, travel agencies, retailers and
 home-services businesses in India that get enquiries by website, phone and WhatsApp...

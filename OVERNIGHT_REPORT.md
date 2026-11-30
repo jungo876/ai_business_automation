@@ -33,7 +33,9 @@
 | Observability: JSON logs, request and correlation IDs, Prometheus metrics, alerts webhook, health and readiness | ✅ | Alert webhook not tested with a live Slack |
 | Docker (web and worker), Compose, CI pipeline | ✅ / 🟡 | Images built and smoke-tested locally; CI not yet run on GitHub |
 | Billing (Razorpay) | ⬜ | Plans are managed manually by the platform admin |
-| Streaming chat, inbound WhatsApp routing, CSV import and export | ⬜ | See ROADMAP.md |
+| CSV export of leads | ✅ | Owner/admin, audit-logged, formula-injection safe |
+| Sales presentation (10 slides) | ✅ | https://claude.ai/artifact/UYFH2NM1SBgJuNig8Yz8fv (private until shared); demo script in SALES_PLAYBOOK.md |
+| Streaming chat, inbound WhatsApp routing, CSV import | ⬜ | See ROADMAP.md |
 
 ## 2. Architecture decisions
 These are detailed in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) (14 ADRs). The
