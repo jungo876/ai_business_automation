@@ -25,7 +25,9 @@ npm run test:api && npm run test:e2e
   requires `TRUST_PROXY_HEADERS=true`, which is local only.
 
 ## Results at the time of writing (2026-11-30)
-- Unit 84/84, Integration 56/56 (including real Ollama), API 24/24, E2E 9/9.
+- Unit 86/86, Integration 68/68 (including real Ollama and the WhatsApp/inbox suite), API 24/24, E2E 9/9.
+- Stop any running `npm run worker` before the integration suite: a live worker can pick up
+  jobs that the tests run themselves.
 - Build OK; lint 0; typecheck 0; `npm audit` reports 0 vulnerabilities.
 
 ## Bugs the tests caught during development
@@ -42,6 +44,7 @@ npm run test:api && npm run test:e2e
 10. Answers from small models without `[n]` markers showed no sources. Sources are now
     attributed by content overlap (`inferSources`).
 11. Pipeline columns overflowed (found by screenshot review).
+12. A WhatsApp message counted twice as unread (once on arrival, once on the AI reply).
 
 ## Known flakiness
 The E2E owner journey calls the **real configured LLM**. On the first run after a local model
@@ -51,7 +54,8 @@ passed with the retry.
 
 ## Not covered yet
 - Visual regression testing.
-- WhatsApp against the real Meta API (no credentials).
+- WhatsApp against the real Meta API (no credentials). Inbound is tested with HMAC-signed
+  simulated webhooks (`npm run wa:simulate`) and outbound with a capturing fake.
 - Resend against the real API.
 - Anthropic against the real API (no key provided). The SDK request is type-checked, but no
   live call has been made.

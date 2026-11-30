@@ -46,11 +46,21 @@ Status legend: `[x]` done and verified · `[~]` partial or unverified externally
 - [x] Health and readiness, Prometheus metrics, worker health server, graceful shutdown
 
 ## M8: Quality
-- [x] 83 unit, 56 integration, 24 API, 9 E2E tests; all passing
+- [x] 86 unit, 68 integration, 24 API, 9 E2E tests; all passing
 - [x] Independent security review, with all findings addressed
 - [x] Load test (local) and optimisation (ISR landing page, 4.2× faster)
 - [x] Docker images built and smoke-tested; Compose; GitHub Actions CI
 - [x] Demo seed, admin grant, migration and load-test scripts
+
+## M10: WhatsApp, inbox and appointments (round 2)
+- [x] Inbound WhatsApp webhook, number-to-business mapping, dedupe, lead matching by phone
+- [x] AI replies on WhatsApp (24-hour window, quota-exhausted message, team alert email)
+- [x] Shared inbox: filters, assignment, take over / hand back, close, unread badge
+- [x] Human replies in the website widget (live polling)
+- [x] Appointments with reminders (email, WhatsApp template)
+- [x] CSV import of leads; Hindi widget; landing product tour
+- [~] Meta WhatsApp Cloud API: inbound/outbound built to the documented API, verified only with
+      signed simulated webhooks and the mock sender
 
 ## M9: Docs
 - [x] README, ARCHITECTURE, ADRs, SECURITY, DATABASE_DESIGN, SYSTEM_DESIGN, DEPLOYMENT, ENVIRONMENT,
@@ -59,7 +69,10 @@ Status legend: `[x]` done and verified · `[~]` partial or unverified externally
 
 ## Open (next)
 - [x] CSV export of leads (formula-injection safe, audited)
-- [ ] Razorpay billing
+- [x] CSV import of leads
+- [ ] Razorpay billing with GST invoices
+- [ ] Meta Embedded Signup; WhatsApp media in the inbox
+- [ ] GST quotation PDF from a lead
 - [ ] Staging deployment and cloud load test
 - [ ] Live verification of Anthropic, Resend and WhatsApp
 - [ ] Streaming chat (SSE)

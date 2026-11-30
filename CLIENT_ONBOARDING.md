@@ -43,12 +43,23 @@ minutes on a call.
 8. **Automation.** In Automations → New workflow → *Instant welcome email*. Optionally add
    *3-day follow-up*. Explain that sequences stop automatically when a lead is marked Won or
    Lost.
-9. **Team.** In Settings → Team, invite the front desk or sales staff as **Members**.
+9. **WhatsApp AI (Growth plan and above).**
+   - The business needs a WhatsApp Business Platform number in Meta (WhatsApp Manager). A
+     number already used in the WhatsApp Business *app* must be migrated first.
+   - In Settings → WhatsApp, paste the **Phone number ID** and display number, and keep
+     *AI auto-reply* on.
+   - In the Meta app's webhook settings, paste the webhook URL shown on that screen with the
+     verify token from the platform operator, and subscribe to **messages**.
+   - Send a test message from a personal phone. It appears in **Inbox** with the AI's answer.
+   - Show the team **Take over** (the AI pauses for that chat) and **Hand back to AI**.
+   - For appointment reminders on WhatsApp, get an `appointment_reminder` template approved.
+10. **Team.** In Settings → Team, invite the front desk or sales staff as **Members**.
 
 ## After the call (first week)
 - Day 1: check that test leads arrived and that emails were delivered (Automations → Messages
   sent).
-- Day 3: review conversations (AI assistant → conversation list) with the client and add
+- Day 1: if they have an existing customer list, use Leads → Import CSV.
+- Day 3: review conversations (Inbox, and AI assistant → conversation list) with the client and add
   missing answers to the knowledge base.
 - Day 7: show them the Overview dashboard (lead sources, win rate) and convert the trial.
 

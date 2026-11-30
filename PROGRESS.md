@@ -14,8 +14,10 @@
 | 04:30–05:00 | Fixed all review findings (M1–M4, L1–L3, L5) with regression tests. Migration 0003. Docker images built and smoke-tested (found the missing `tsx` runtime dependency). CI workflow. |
 | 05:00 | Documentation set and overnight report. |
 
+| Later 30 Nov | Feedback: "too basic". **Round 2:** migration 0004; two-way WhatsApp AI bot, shared inbox with human takeover, appointments with reminders, CSV import, Hindi widget, `wa:simulate` demo script. Verified end to end with a real local model replying in Hinglish. 12 new integration tests. Landing page product tour with real screens. |
+
 ## Current state
 - **Branch:** `main`, pushed to `github.com/jungo876/ai_business_automation`.
-- **All suites green:** unit 83, integration 56, API 24, E2E 9. Typecheck, lint and build are
+- **All suites green:** unit 86, integration 68, API 24, E2E 9. Typecheck, lint and build are
   clean. `npm audit` reports 0.
 - **Local services:** Supabase CLI stack, Redis container `aiba-redis`, Ollama.

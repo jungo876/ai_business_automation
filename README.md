@@ -1,8 +1,10 @@
 # Sahayak AI — AI Business Automation Platform
 
 A multi-tenant SaaS for small and medium businesses in India: an **AI chatbot trained on the
-business's own documents (RAG)**, **lead capture and CRM**, **follow-up automation by email and
-WhatsApp**, analytics, and a **platform admin panel** for the operator who sells it.
+business's own documents (RAG)** that answers on the **website and on WhatsApp**, a **shared team
+inbox** with human takeover, **lead capture and CRM**, **appointments with reminders**,
+**follow-up automation by email and WhatsApp**, analytics, and a **platform admin panel** for the
+operator who sells it.
 
 The product name is white-label (`NEXT_PUBLIC_APP_NAME`).
 
@@ -11,7 +13,7 @@ The product name is white-label (`NEXT_PUBLIC_APP_NAME`).
 | **Stack** | Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres 17 + pgvector, Auth, Storage) · Redis · postgres.js · Zod |
 | **AI** | Anthropic Claude (official SDK) or any OpenAI-compatible API (OpenAI, Groq, OpenRouter, Gemini, **local Ollama — free**) |
 | **Jobs** | Postgres queue (`FOR UPDATE SKIP LOCKED`) + separate worker process |
-| **Tests** | 84 unit · 56 integration (real DB/Redis/SMTP/storage) · 24 HTTP API · 9 Playwright E2E |
+| **Tests** | 86 unit · 68 integration (real DB/Redis/SMTP/storage) · 24 HTTP API · 9 Playwright E2E |
 
 > **Status:** the codebase is production-oriented and fully tested locally. It has **not** been
 > deployed to a public environment or load-tested at production scale.
@@ -38,6 +40,19 @@ The product name is white-label (`NEXT_PUBLIC_APP_NAME`).
   - Cited answers, prompt-injection defences and configurable instructions.
   - Provider fallback, plus an extractive fallback when every provider is down.
   - Quotas and usage/cost tracking.
+- **WhatsApp AI bot (two-way):** customers message the business's WhatsApp number. The AI
+  replies from the knowledge base within Meta's 24-hour service window. Each sender becomes a
+  lead (matched by phone), and duplicate webhook deliveries are ignored. When the AI can't
+  answer, or the plan's AI quota is used up, the chat is flagged and the team is emailed.
+- **Shared inbox:** WhatsApp and website conversations in one place, with filters (needs reply,
+  unread, mine), assignment, close/reopen, and **take over / hand back to AI**. Team replies go
+  out on WhatsApp or appear live in the website widget.
+- **Appointments:** book from a lead, reschedule, cancel, mark done. Reminders go out 24 hours
+  before by email and an approved WhatsApp template.
+- **CSV import of leads:** column aliases (Name, Mobile, Email...), validation, duplicate
+  detection, plan limits, up to 5,000 rows.
+- **Hindi widget:** the website chat interface can be shown in Hindi; the AI replies in the
+  customer's language.
 - **Website widget:** one-line embed (`embed.js`) that runs in a sandboxed iframe. Includes lead
   capture, a website allow-list (signed embed tokens) and a bring-your-own HTML form endpoint.
 - **Automation:**

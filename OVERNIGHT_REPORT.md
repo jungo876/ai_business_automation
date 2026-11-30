@@ -5,7 +5,7 @@
 **Result:** a deployable multi-tenant AI business automation platform. It has:
 - 242 tracked files, about 18,000 lines of source, tests, scripts and SQL;
 - 10 commits, all pushed to `github.com/jungo876/ai_business_automation` (`main`);
-- 173 automated tests, all passing.
+- 187 automated tests, all passing (after round 2, below).
 
 **Status legend:**
 - ✅ implemented and tested
@@ -29,13 +29,17 @@
 | Workflow automation (wait, email, WhatsApp, status, note), templates, delivery log | ✅ | |
 | Email: SMTP ✅ (real delivery to Mailpit), Resend 🟡, console (dev) | ✅ / 🟡 | |
 | WhatsApp Cloud API sending and status webhook | 🟡 | Built to Meta's documented API; dev mock is clearly labelled |
+| **Round 2:** two-way WhatsApp AI bot (inbound webhook, AI replies, lead matching, dedupe) | ✅ / 🟡 | Tested end to end with signed simulated webhooks and a real local model; not yet against a live Meta number |
+| **Round 2:** shared inbox with human takeover (WhatsApp and website widget) | ✅ | |
+| **Round 2:** appointments with email and WhatsApp-template reminders | ✅ | WhatsApp template delivery 🟡 |
+| **Round 2:** CSV import of leads, Hindi widget, landing-page product tour | ✅ | |
 | Platform admin: operations dashboard, tenants, plans, enquiries, audit, job retry | ✅ | |
 | Observability: JSON logs, request and correlation IDs, Prometheus metrics, alerts webhook, health and readiness | ✅ | Alert webhook not tested with a live Slack |
 | Docker (web and worker), Compose, CI pipeline | ✅ / 🟡 | Images built and smoke-tested locally; CI not yet run on GitHub |
 | Billing (Razorpay) | ⬜ | Plans are managed manually by the platform admin |
 | CSV export of leads | ✅ | Owner/admin, audit-logged, formula-injection safe |
 | Sales presentation (10 slides) | ✅ | https://claude.ai/artifact/UYFH2NM1SBgJuNig8Yz8fv (private until shared); demo script in SALES_PLAYBOOK.md |
-| Streaming chat, inbound WhatsApp routing, CSV import | ⬜ | See ROADMAP.md |
+| Streaming chat, Embedded Signup, GST invoices with Razorpay | ⬜ | See ROADMAP.md |
 
 ## 2. Architecture decisions
 These are detailed in [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) (14 ADRs). The
@@ -68,6 +72,8 @@ Everything is new. The main areas:
   `consume_quota`, `accept_invitation`), seeded plans and a private storage bucket.
 - `0003`: security hardening (soft-delete guard, job-type allow-list, plan-derived quotas,
   revoked sequence grants).
+- `0004`: inbox and WhatsApp (conversation mode/status/assignment, message external IDs and
+  delivery status, `channel_accounts`), `appointments`, widget language, new job types.
 
 See [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
 
@@ -96,8 +102,8 @@ See [SECURITY.md](SECURITY.md).
 ## 7. Tests executed (actual results, final run)
 | Suite | Result |
 |---|---|
-| Unit (Vitest) | **84 / 84 passed** |
-| Integration (real Postgres/RLS, Storage, Redis, SMTP, Ollama) | **56 / 56 passed** |
+| Unit (Vitest) | **86 / 86 passed** |
+| Integration (real Postgres/RLS, Storage, Redis, SMTP, Ollama, WhatsApp inbox) | **68 / 68 passed** |
 | HTTP API (against `next start`) | **24 / 24 passed** |
 | E2E (Playwright, desktop and mobile) | **9 / 9 passed** |
 | Load test (autocannon, local) | See PERFORMANCE.md |
@@ -151,7 +157,9 @@ Follow [DEPLOYMENT.md](DEPLOYMENT.md):
 See TASKS.md, "Open (next)":
 - Razorpay billing
 - Staging and a cloud load test
-- Live verification of Claude, Resend and WhatsApp
+- Live verification of Claude, Resend and WhatsApp (needs a Meta test number)
+- Meta Embedded Signup; WhatsApp media in the inbox
+- GST quotation PDF from a lead (optional)
 - Streaming chat
 - A restore drill
 - Legal review
